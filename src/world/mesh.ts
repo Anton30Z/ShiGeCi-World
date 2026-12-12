@@ -29,7 +29,7 @@ export class Model {
   private frame = new T.Matrix4();
   readonly lights: Glow[] = [];
   readonly rand: () => number;
-  constructor(seed: number) { this.rand = randomStream(seed); }
+  constructor(seed: number,private ink=false) { this.rand = randomStream(seed); }
   pick(list: string[]) { return list[Math.floor(this.rand() * list.length)]; }
   at(x: number, y: number, z: number, yaw: number, scale: number, fn: () => void) {
     const saved = this.frame;
@@ -43,6 +43,7 @@ export class Model {
   }
   private vertex(p: T.Vector3, c: T.Color, light: number, rim: number) {
     this.xyz.push(p.x,p.y,p.z);
+    if(this.ink){this.rgb.push(c.r,c.g,c.b);return;}
     this.rgb.push(c.r * (light + rim), c.g * light, c.b * (.17 + .87 * light) + rim * .035);
   }
   private put(g: T.BufferGeometry, color: string, x: number,y: number,z: number,

@@ -1,3 +1,4 @@
+import {arrival,roll,feet,doors,R,sites,frameAt,up} from '../src/world/globe';
 import {readFileSync,statSync} from 'node:fs';
 import {stalls} from '../src/world/places';
 import assert from 'node:assert/strict';
@@ -69,4 +70,20 @@ test('recordings stay inside packs and all starter words are available offline',
     const keys=clips[w]?[w]:phrases[w];
     assert.ok(keys?.length && keys.every((k:string)=>packs[clips[k][0]].startsWith('starter-')),w);
   }
+});
+
+test('spherical movement crosses poles and returns after one full turn on either axis',()=>{
+  sites.forEach((site,i)=>{
+    assert.ok(up.clone().applyQuaternion(frameAt(site)).distanceTo(site)<1e-8);
+    const q=arrival(i);
+    assert.ok(feet(q).distanceTo(doors[i])<1e-8);
+    const original=q.clone();
+    for(const [x,z] of [[1,0],[0,-1],[.6,.8]]){
+      for(let j=1;j<=120;j++){
+        roll(q,x*Math.PI*R/60,z*Math.PI*R/60);
+        if(j===60)assert.ok(feet(q).dot(doors[i])<-.99999);
+      }
+      assert.ok(q.angleTo(original)<1e-6);
+    }
+  });
 });

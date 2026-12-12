@@ -17,8 +17,8 @@ export default defineConfig(() => {
           name: 'ShiGeCi World — 十个词',
           short_name: 'ShiGeCi World',
           description: 'Offline-capable Mandarin Chinese trainer with 10 new words per day, FSRS spaced repetition, native TTS audio, and interactive stroke-order writing.',
-          theme_color: '#131835',
-          background_color: '#090d16',
+          theme_color: '#76c8bf',
+          background_color: '#96e0d1',
           display: 'standalone',
           start_url: '/',
           scope: '/',
@@ -46,6 +46,7 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          globIgnores: ['world/{dusk,jiangnan,journey,temple}.webp'],
           globPatterns: ['voice/starter-*.pack','voice/CREDITS.txt','**/*.{js,css,html,ico,png,svg,webp,woff,woff2,json}'],
           runtimeCaching: [
             {

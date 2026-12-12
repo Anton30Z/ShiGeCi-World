@@ -1,11 +1,11 @@
 import React, {useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {Footprints,Map,Cloud,ArrowRight, BookOpen, Box, ChartNoAxesColumn, Check, ChevronDown, ChevronLeft, ChevronRight, Compass, Flame, Gamepad2, Layers, Maximize, Minimize, Music2, Play, RefreshCw, Rotate3D, Settings, Volume2, X, Zap} from 'lucide-react';
+import {Layers,RefreshCw,ArrowRight,ArrowUp, BookOpen, Box, Check, ChevronRight, Gamepad2, Globe2, Menu, Music2, Play, Settings, Volume2, X, Zap,User,ChartNoAxesColumn} from 'lucide-react';
 import {GamesSection, type ActiveGameId} from '../components/games/GamesSection';
 import type {AppSettings, DailyStats, HskLevel, VocabWord} from '../types/vocab';
 import {LanternQuest} from './LanternQuest';
-import {challenges,artwork} from '../components/games/Arcade';
-import type {Walk} from './riverWalk';
-import {places,stalls,illustration,lastPlace,placeAtHash} from './places';
+import {challenges} from '../components/games/Arcade';
+import type {Controls} from './planet';
+import {places,stalls,placeAtHash} from './places';
 import {meaning} from './rounds';
 import {Chimes} from './chimes';
 import type {Flight} from './scene';
@@ -59,218 +59,116 @@ function Dialog({onClose,label,large,children}:{onClose:()=>void;label:string;la
   </dialog>;
 }
 
-const stars=Array.from({length:60},(_,i)=> <i key={i} style={{left:(i*73.3%100)+'%', top:(i*i*5.89%94)+'%',animationDelay:-i*.76+'s'}}/>);
+
 export function World(p:Props){
   const lang=p.settings.language==='ru'?0:1;
   const l=(ru:string,en:string)=>lang===0?ru:en;
   const [index,choose]=useState(placeAtHash);
+  const [near,update]=useState(index);
   const [panel,setPanel]=useState<'games'|'progress'|'levels'|null>(null);
   const [ready,setReady]=useState(false);
   const [fallback,setFallback]=useState(new URLSearchParams(location.search).has('still'));
-  const [inspect,inspectScene]=useState(false);
-  const [sound,setSound]=useState(false);
-  const [playing,play]=useState(false);
-  const [visible,setVisible]=useState(!document.hidden);
-  const map=useRef<HTMLDivElement>(null),canvas=useRef<HTMLCanvasElement>(null), stats=useRef<HTMLOutputElement>(null);
-  const soundscape=useRef<Chimes|null>(null);
-  const flight=useRef<Flight>({progress:index,pause:false,inspect:false,still:false,onSelect:()=>{}});
-  const [city,setCity]=useState(()=>new URLSearchParams(location.search).get('view')!=='sky');
+  const [overview,showMap]=useState(false),[menu,open]=useState(false);
+  const [sound,setSound]=useState(false),[playing,play]=useState(false);
   const [step,nextStep]=useState(0);
-  const word=p.words[step%p.words.length];
-  const walker=useRef<Walk>({onStep:()=>nextStep(n=>n+1),mode:false,stick:[0,0],markers:[],onAddress:()=>{},onGame:()=>{}});
-  const walking=inspect&&city;
-  walker.current.mode=walking;
-  walker.current.onAddress=choose;
-  walker.current.onGame=i=>p.onGame(challenges[i].id);
-  flight.current.walk=city?walker.current:undefined;
-  const destination=useRef<number|null>(null);
-  const blocked=!!panel || p.busy || p.hidden;
-  const place=places[index];
+  const canvas=useRef<HTMLCanvasElement>(null),stats=useRef<HTMLOutputElement>(null);
+  const [visible,setVisible]=useState(!document.hidden);
+  const flight=useRef<Flight>({progress:index,pause:false,inspect:false,still:false,onSelect:()=>{}});
+  const input=useRef<Controls>({stick:[0,0],teleport:null,overview:false,jump:false,onStep:()=>nextStep(n=>n+1),near:()=>{},enter:()=>{}});
   const {activeHskLevels:levels,dailyNewLimit:goal}=p.settings;
   const done=p.daily.newWordsToday;
-  const go=(i:number)=>{
-    if(i===lastPlace)setPanel('games');
-    else p.onTravel(i);
+  const word=p.words[step%p.words.length];
+  const gameAt=(id:number)=>challenges[stalls[Math.floor((id-5)/2)][(id-5)%2]];
+  const go=(id:number)=>{
+    open(false);showMap(false);
+    if(id>=5)p.onGame(gameAt(id).id);
+    else if(id===4)setPanel('games');
+    else p.onTravel(id);
   };
-  flight.current.onSelect=go;
+  const fly=(i:number)=>{
+    input.current.teleport=i;update(i);choose(i);showMap(false);open(false);
+  };
+  const blocked=!!panel||p.hidden||p.busy||menu;
   flight.current.pause=blocked;
-  flight.current.inspect=inspect;
-  const fly=(id:number,instant=false)=>{
-    const el=map.current!;
-    if(city && inspect)inspectScene(false);
-    const idx=Math.max(0,Math.min(lastPlace,id));
-    destination.current=idx;
-    choose(idx);
-    el.scrollTo({top:idx*el.clientHeight,behavior:flight.current.still||instant?'instant':'smooth'});
-    if(instant || flight.current.still) {
-      flight.current.progress=idx;
-      destination.current=null;
-    }
-  };
-  useLayoutEffect(()=>{
-    const media=window.matchMedia('(prefers-reduced-motion: reduce)');
+  input.current.overview=overview;
+  input.current.near=id=>{update(id);choose(id<5?id:Math.floor((id-5)/2));};
+  input.current.enter=go;
+  useEffect(()=>{
+    const media=matchMedia('(prefers-reduced-motion: reduce)');
     const motion=()=>{flight.current.still=media.matches;};
-    motion();
-    const div=map.current!;
-    const jump=()=>fly(placeAtHash(),true);
-    const resize=()=>{if(!walker.current.mode)fly(Math.round(flight.current.progress),true);};
+    const jump=()=>fly(placeAtHash());
     const visibility=()=>setVisible(!document.hidden);
-    jump();
-    const scroll=()=>{
-      if(walker.current.mode)return;
-      const f=Math.max(0,Math.min(lastPlace,div.scrollTop/(div.clientHeight||1)));
-      flight.current.progress=f;
-      if(destination.current!==null && Math.abs(destination.current-f)<.01)destination.current=null;
-      if(destination.current===null)choose(Math.round(f));
-      div.style.setProperty('--step',String(f));
-    };
-    const interrupt=()=>{destination.current=null;};
-    const stop=()=>{interrupt();scroll();};
-    div.addEventListener('scroll',scroll);
-    div.addEventListener('scrollend',stop);
-    div.addEventListener('wheel',interrupt);
-    div.addEventListener('touchstart',interrupt);
-    document.addEventListener('visibilitychange',visibility);
-    window.addEventListener('resize',resize);
-    window.addEventListener('hashchange',jump);
-    media.addEventListener('change',motion);
-    return ()=>{
-      div.removeEventListener('scroll',scroll);
-      div.removeEventListener('scrollend',stop);
-      div.removeEventListener('wheel',interrupt);
-      div.removeEventListener('touchstart',interrupt);
-      document.removeEventListener('visibilitychange',visibility);
-      window.removeEventListener('resize',resize);
-      window.removeEventListener('hashchange',jump);
-      media.removeEventListener('change',motion);
-    };
+    motion();media.addEventListener('change',motion);
+    window.addEventListener('hashchange',jump);document.addEventListener('visibilitychange',visibility);
+    return ()=>{media.removeEventListener('change',motion);window.removeEventListener('hashchange',jump);document.removeEventListener('visibilitychange',visibility);};
   },[]);
   useEffect(()=>{
     if(fallback)return;
-    let disposed=false, clean:(()=>void)|undefined;
-    import('./scene').then(({startFlight})=>{
-      if(!disposed)clean=startFlight(canvas.current!,map.current!,flight.current,stats.current,setReady);
-    }).catch(()=>{if(!disposed)setFallback(true);});
+    let disposed=false,clean:(()=>void)|undefined;
+    import('./planet').then(({startPlanet})=>{
+      if(!disposed)clean=startPlanet(canvas.current!,flight.current,input.current,stats.current,setReady);
+    }).catch(err=>{console.error(err);if(!disposed)setFallback(true);});
     return ()=>{disposed=true;clean?.();};
-  },[fallback,city]);
+  },[fallback]);
   useEffect(()=>{
-    if(blocked || playing || !visible || !sound || typeof AudioContext==='undefined')return;
-    const chimes=new Chimes();
-    soundscape.current=chimes;
-    chimes.play(); chimes.visit(index);
-    return ()=>{soundscape.current=null;chimes.stop();};
-  },[sound,blocked,visible,playing]);
+    if(blocked||playing||!visible||!sound||typeof AudioContext==='undefined')return;
+    const bells=new Chimes();bells.play();bells.visit(index);
+    return ()=>bells.stop();
+  },[sound,blocked,visible,playing,index]);
+  useEffect(()=>{if(!p.hidden)history.replaceState(null,'','#'+places[index].id);},[index,p.hidden]);
   useEffect(()=>{
-    if(!p.hidden)history.replaceState(null,'','#'+place.id);
-    soundscape.current?.visit(index);
-  },[index,p.hidden]);
-  useEffect(()=>{
-    if(blocked || playing)return;
     const key=(e:KeyboardEvent)=>{
-      if(e.ctrlKey||e.metaKey||e.altKey)return;
-      if(e.key==='Escape'){if(walking)fly(index,true);else inspectScene(false);return;}
-      if(e.key==='Enter' && e.target===map.current && (!inspect||city)){go(index);return;}
-      if(walking)return;
-      const offset=['ArrowLeft','ArrowUp','PageUp'].includes(e.key)?-1:['ArrowRight','ArrowDown','PageDown'].includes(e.key)?1:0;
-      if(offset || e.key==='Home' || e.key==='End'){
-        e.preventDefault();
-        fly(offset?index+offset:e.key==='Home'?0:lastPlace);
-      }
+      if(playing||p.busy||p.hidden||panel)return;
+      if(e.key==='Escape'){open(false);showMap(false);}
+      if(e.key==='Enter'&&!(e.target instanceof HTMLButtonElement)&&!menu)go(near);
     };
-    window.addEventListener('keydown',key);
-    return ()=>window.removeEventListener('keydown',key);
+    window.addEventListener('keydown',key);return ()=>window.removeEventListener('keydown',key);
   });
   const labels={games:l('Игры','Games'),progress:l('Прогресс','Progress'),levels:l('Уровни HSK','HSK levels')};
   const today=l('Новых слов сегодня','New words today');
-  const nav=[
-    [Compass,l('Мир','World'),()=>fly(0)],
-    [BookOpen,l('Словарь','Dictionary'),p.onDictionary],
-    [Gamepad2,labels.games,()=>setPanel('games')],
-    [ChartNoAxesColumn,labels.progress,()=>setPanel('progress')]
-  ] as const;
-  return <div className={'sky-world'+(city?' river-town':'')+(walking?' strolling':inspect?' exploring':'')+(ready?' rendered':'')+(p.hidden?' away':'')}
-    data-island={index} data-playing={playing} inert={p.hidden||p.busy} style={{'--tint':place.tint,'--hue':place.hue+'deg'} as React.CSSProperties}>
-    <div className="sky-view" aria-hidden="true">
-      <div className="twilight" style={city?{backgroundPosition:(40+index*12)+'% center'}:undefined}/><div className="sky-moon"/><div className="sky-stars">{stars}</div>
-      <div className="painted-island" key={index} style={index?illustration(index):undefined}/>
-      <canvas ref={canvas}/>
-      {index===4 && <div className="sky-fireworks"><i/><i/><i/></div>}
-      <div className="sky-shade"/>
-    </div>
-    <div className="sky-scroll" inert={playing} tabIndex={0} ref={map} role="region" aria-label={city?l('Набережная. Стрелки меняют район. Enter для входа','Riverfront. Arrows to travel, Enter to visit'):l('Карта островов. Стрелки для полёта, Enter для входа','Island map. Arrows to fly, Enter to visit')}>
-      {places.map(pl=><div aria-hidden="true" key={pl.id}/>)}
-    </div>
-    {city&&!playing&&ready&&<div className="river-shops">
-      {stalls.flatMap((pair,area)=>pair.map((i,k)=>{
-        const g=challenges[i];
-        return <button key={g.id} hidden ref={el=>{walker.current.markers[area*2+k]=el;}} style={artwork(g.id)} onClick={()=>p.onGame(g.id)}>
-          <i/>{g.title[lang]}<Play fill="currentColor"/>
-        </button>;
-      }))}
-    </div>}
-    <div className="sky-ui" inert={(!city&&inspect)||playing}>
-      <header className="sky-top">
-        <button className="home-mark" onClick={()=>fly(0)} aria-label={l('К храму','Go to temple')}><Mark/></button>
-        <nav aria-label={l('Главное меню','Main menu')}>{nav.map(([Icon,label,handler],i)=>
-          <button key={label} aria-current={i===0?'page':undefined} onClick={handler}><Icon/><span>{label}</span></button>)}</nav>
-        <div className="sky-actions">
-          <button className="sky-streak" title={l('Дней подряд','Day streak')} onClick={()=>setPanel('progress')}><Flame/>{p.daily.streak}</button>
-          <button aria-label={l('Музыка','Music')} title={l('Музыка','Music')} aria-pressed={sound} onClick={()=>setSound(!sound)}><Music2/>{!sound&&<i/>}</button>
-          <button aria-label={l('Настройки','Settings')} title={l('Настройки','Settings')} onClick={p.onSettings}><Settings/></button>
-          <button className="sky-avatar" style={illustration(5)} title={p.login||l('Личный кабинет','Account')} aria-label={p.login||l('Личный кабинет','Account')} onClick={p.onAccount}/>
-        </div>
-      </header>
-      {city && !walking && <div className="river-matches">
-        {stalls[index].map(i=><button key={i} style={artwork(challenges[i].id)}
-          onClick={()=>p.onGame(challenges[i].id)}><i/>{challenges[i].title[lang]}</button>)}
-      </div>}
-      <section key={index} className="sky-copy" aria-live="polite">
-        <div className="sky-chapter"><i/>{city?l('Цзяннань','Jiangnan'):l('Остров','Island')} 0{index+1}<span>/</span>05<i/></div>
-        <h1>{place.name[lang]}</h1>
-        <button className="say-place" onClick={()=>p.speak(place.hanzi)} title={l('Послушать','Listen')}><span lang="zh-Hans">{place.hanzi}</span><i/>{place.pinyin}<Volume2/></button>
-        {index===0 ? <div className="sky-goal">
-          <div>{today}<span><b>{done}</b> / {goal}</span></div>
-          <div role="progressbar" aria-label={today} aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(done,goal)}>
-            {Array.from({length:goal},(_,i)=><i key={i} data-learnt={i<done}/>)}
-          </div>
-          {!!p.due&&<small>{l('К повторению','Due for review')} · {p.due}</small>}
-        </div> : <p>{place.text[lang]}</p>}
-        <div className="sky-launch">
-          <button className="sky-primary" onClick={()=>go(index)}><Play fill="currentColor"/>{index===0 && done>=goal && !p.due?l('Ещё слова','More words'):place.action[lang]}<ArrowRight/></button>
-          {index===0 && <button className="sky-test" onClick={p.onQuickTest}><Zap/>{l('Быстрый тест','Quick quiz')}</button>}
-          {index===4 && <button className="sky-test" onClick={()=>play(true)}><Zap/>{l('Полёт фонарей','Lantern Flight')}</button>}
-        </div>
-      </section>
-      <button className="sky-level" onClick={()=>setPanel('levels')}><Layers/> HSK {levels.length===6?l('Все','All'):levels.join(' · ')||'—'} <ChevronDown/></button>
-      <nav className="sky-route" aria-label={city?l('Районы','Districts'):l('Перелёты','Destinations')}>
-        <button aria-label={l('Назад','Previous')} onClick={()=>fly(index?index-1:lastPlace)}><ChevronLeft/></button>
-        {places.map((pl,i)=><button key={pl.id} title={pl.name[lang]} className="sky-stop" onClick={()=>fly(i)} aria-current={index===i?'step':undefined}>
-          <span style={illustration(i)}/><strong>{pl.short[lang]}</strong>
-        </button>)}
-        <button aria-label={l('Дальше','Next')} onClick={()=>fly((index+1)%places.length)}><ChevronRight/></button>
-      </nav>
-    </div>
-    {!playing&&!inspect&&<button className="switch-map" onClick={()=>{
-      const url=new URL(location.href);
-      if(city)url.searchParams.set('view','sky');else url.searchParams.delete('view');
-      history.replaceState(null,'',url);setReady(false);setCity(!city);
-    }}>{city?<Cloud/>:<Map/>}{city?l('Острова','Islands'):l('Город','Town')}</button>}
-    {city&&ready&&!playing&&<div className="walk-mode">
-      <button onClick={()=>{if(walking)fly(index,true);else inspectScene(true);}}>
-        {walking?<Map/>:<Footprints/>}{walking?l('Карта','Map'):l('Гулять','Walk')}
-      </button>
-      {walking && word && <div className="walk-word">
-        <button onClick={()=>p.speak(word.simplified)} title={l('Послушать','Listen')}>
-          <strong lang="zh-Hans">{word.simplified}</strong>
-          <span>{word.pinyin}<b>{meaning(word,p.settings.language)}</b></span><Volume2/>
+  const toggle=()=>{open(false);showMap(!overview);};
+  return <div className={'sky-world planet'+(p.hidden?' away':'')+(ready?' live':'')} data-playing={playing} inert={p.hidden||p.busy}>
+    <canvas className="planet-surface" ref={canvas} aria-label={l('Город. Ходьба стрелками, поворот мышью или Q и E, прыжок пробелом','City. Arrow keys to walk, mouse or Q and E to turn, space to jump')}/>
+    {!playing&&<>
+      <div className="paper-top">
+        <button className="paper-word" onClick={()=>word&&p.speak(word.simplified)} title={l('Произношение','Pronunciation')}>
+          <strong lang="zh-Hans">{word?.simplified}</strong>
+          <span>{word?.pinyin}<b>{word&&meaning(word,p.settings.language)}</b></span><Volume2/>
         </button>
-        <button aria-label={l('Следующее слово','Next word')} onClick={walker.current.onStep}><ChevronRight/></button>
+        <button aria-label={l('Следующее слово','Next word')} onClick={input.current.onStep}><ChevronRight/></button>
+      </div>
+      <button className="paper-menu" aria-label={l('Меню','Menu')} onClick={()=>open(!menu)}>{menu?<X/>:<Menu/>}</button>
+      {!menu&&!overview&&!fallback&&ready&&<>
+        <WalkPad state={input.current} ru={!lang}/>
+        <nav className="paper-tools">
+          <button onClick={toggle} title={l('Планета','Planet')}><Globe2/></button>
+          <button onClick={()=>setPanel('games')} title={labels.games}><Gamepad2/></button>
+          <button title={l('Прыжок','Jump')} onPointerDown={()=>input.current.jump=true} onClick={e=>{if(!e.detail)input.current.jump=true;}}><ArrowUp/></button>
+        </nav>
+      </>}
+      {!menu&&!overview&&!fallback&&<button className="paper-go" onClick={()=>go(near)}>
+        <Play fill="currentColor"/>{near>=5?gameAt(near).title[lang]:places[near].action[lang]}
+      </button>}
+      {(overview||fallback)&&!menu&&<div className="paper-map">
+        {!fallback&&<button onClick={toggle}><X/>{l('На улицу','Street')}</button>}
+        {places.map((pl,i)=><button key={pl.id} onClick={()=>fallback?go(i):fly(i)}><b>{pl.hanzi}</b>{pl.short[lang]}</button>)}
       </div>}
-      {walking&&<WalkPad state={walker.current} ru={!lang}/>}
-    </div>}
-    {!city&&<div className="sky-orbit">{ready&&<span><Rotate3D/>{l('Тяните для вращения','Drag to rotate')}</span>}
-      <button onClick={()=>inspectScene(!inspect)} aria-label={l('Осмотреть остров','Inspect island')} title={l('Осмотреть остров','Inspect island')} aria-pressed={inspect}>{inspect?<Minimize/>:<Maximize/>}</button>
-    </div>}
+      {menu&&<div className="paper-sheet">
+        <strong>十个词 · ShiGeCi</strong>
+        <small>{today} · {done} / {goal}</small>
+        <button onClick={()=>go(0)}><Play/>{places[0].action[lang]}</button>
+        <button onClick={()=>{open(false);p.onQuickTest();}}><Zap/>{l('Быстрый тест','Quick quiz')}</button>
+        <button onClick={toggle}><Globe2/>{l('Карта планеты','Planet map')}</button>
+        <button onClick={()=>{open(false);p.onDictionary();}}><BookOpen/>{l('Словарь','Dictionary')}</button>
+        <button onClick={()=>{open(false);setPanel('games');}}><Gamepad2/>{labels.games}</button>
+        <button onClick={()=>{open(false);setPanel('progress');}}><ChartNoAxesColumn/>{labels.progress}</button>
+        <button onClick={()=>{open(false);setPanel('levels');}}><Check/>HSK {levels.join(' · ')}</button>
+        <button onClick={()=>setSound(!sound)} aria-pressed={sound}><Music2/>{l('Музыка','Music')} {sound?'✓':'–'}</button>
+        <button onClick={()=>{open(false);p.onSettings();}}><Settings/>{l('Настройки','Settings')}</button>
+        <button onClick={()=>{open(false);p.onAccount();}}><User/>{p.login||l('Личный кабинет','Account')}</button>
+        <small>{l('Стрелки — идти · Q / E — повернуть · Пробел — прыгнуть. На телефоне ведите левым пальцем, правым вращайте камеру.','Arrows to walk · Q / E to turn · Space to jump. Move with your left thumb, look with your right.')}</small>
+      </div>}
+    </>}
     {new URLSearchParams(location.search).has('stats')&&<output className="sky-stats" ref={stats}>{fallback?'2D':'…'}</output>}
     {panel && !p.busy && !p.hidden && <Dialog label={labels[panel]} large={panel==='games'} onClose={()=>setPanel(null)}>
       {panel==='games'?<GamesSection language={p.settings.language} onStartGame={p.onGame} onLanterns={()=>{setPanel(null);play(true);}}/>:<>
@@ -294,7 +192,7 @@ export function World(p:Props){
   </div>;
 }
 
-function WalkPad({state,ru}:{state:Walk;ru:boolean}){
+function WalkPad({state,ru}:{state:Controls;ru:boolean}){
   const set=(e:React.PointerEvent<HTMLDivElement>)=>{
     if(!e.currentTarget.hasPointerCapture(e.pointerId))return;
     const rect=e.currentTarget.getBoundingClientRect();
@@ -309,10 +207,10 @@ function WalkPad({state,ru}:{state:Walk;ru:boolean}){
   };
   useEffect(()=>()=>{state.stick=[0,0];},[state]);
   return <>
-    <div className="walk-pad" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);set(e);}}
+    <div className="walk-pad" title={ru?'Движение':'Move'} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);set(e);}}
       onPointerMove={set} onPointerCancel={reset} onPointerUp={reset} onLostPointerCapture={reset}>
       <i/>
     </div>
-    <p>{ru?'Двигайте джойстик или коснитесь дороги':'Drag the joystick or tap the path'}</p>
+
   </>;
 }

@@ -6,7 +6,7 @@ import '@fontsource-variable/manrope';
 import '@fontsource/cormorant-garamond/600.css';
 import './world/world.css';
 import './world/lanterns.css';
-import './world/river.css';
+import './world/planet.css';
 import './components/games/arcade.css';
 
 if (import.meta.env.DEV) {

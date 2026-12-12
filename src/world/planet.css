@@ -1,0 +1,39 @@
+.sky-world.planet{--ink:#2a3b4b;--paper:#fff9e9;--pad:clamp(14px,3vw,36px);--foot:max(env(safe-area-inset-bottom),20px);--head:max(env(safe-area-inset-top),18px);background:#96e0d1;color:var(--ink);touch-action:none}
+.planet-surface{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}
+.planet-surface:active{cursor:grabbing}
+.planet :is(.paper-tools button,.paper-menu,.paper-top,.paper-go,.paper-map button,.paper-sheet){border:1.7px solid var(--ink);background:var(--paper);color:var(--ink);border-radius:6px 9px 5px 8px;box-shadow:3px 4px 0 #26394dc9;font-weight:800}
+.planet :is(.paper-tools,.paper-menu,.paper-top,.paper-go,.paper-map,.paper-sheet,.walk-pad){position:absolute}
+.planet .paper-tools{right:var(--pad);bottom:var(--foot);display:grid;gap:14px}
+.planet .paper-menu,.planet .paper-tools button{width:50px;height:50px;transform:rotate(3deg)}
+.planet .paper-menu{top:var(--head);right:var(--pad);transform:rotate(-3deg)}
+.planet .paper-tools button:nth-child(2){transform:rotate(-3deg)}
+.planet .paper-tools button:last-child{background:#ffca68}
+.planet :is(.paper-menu,.paper-tools button) svg{width:28px;height:28px;stroke-width:2.4}
+.planet .paper-top{display:flex;align-items:center;left:var(--pad);top:var(--head);padding:0 0 0 12px;transform:rotate(-1deg)}
+.planet .paper-top button{min-height:52px;text-align:left}
+.planet .paper-top button+button{min-width:42px;border-left:1px solid #37445155;margin-left:9px}
+.paper-top strong{font-size:25px;line-height:1.1;max-width:24vw;text-wrap:balance}
+.paper-top span{font-size:12px;color:#ac452e;max-width:min(30vw,210px);line-height:1.3}
+.paper-top b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;color:var(--ink)}
+.planet .paper-go{bottom:var(--foot);left:50%;translate:-50% 0;min-height:48px;max-width:52vw;padding:7px 19px;background:#ffcf74;transform:rotate(-1.5deg);font-size:15px;line-height:1.2}
+.planet .paper-sheet{top:calc(var(--head) + 65px);right:var(--pad);max-height:calc(100dvh - var(--head) - 90px);width:min(310px,90vw);padding:20px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.planet .paper-sheet strong{font-size:20px}
+.planet .paper-sheet small{display:block;margin:9px 0 12px;color:#536a72}
+.planet .paper-sheet button{width:100%;justify-content:flex-start;font-size:15px;min-height:44px;border-top:1px solid #26394d33}
+.planet :is(.paper-menu,.paper-tools button,.paper-sheet button,.paper-go,.paper-top button,.paper-map button):hover{color:#bd392c;filter:none}
+.planet .paper-map{left:50%;translate:-50% 0;bottom:var(--foot);display:flex;justify-content:center;flex-wrap:wrap;gap:10px;width:94vw}
+.planet .paper-map button{flex-direction:column;min-width:85px;padding:8px 12px;font-size:13px;gap:2px}
+.planet .paper-map b{color:#b24635;font-size:16px}
+.planet .walk-pad{width:114px;height:114px;bottom:calc(var(--foot) + 24px);left:var(--pad);touch-action:none;display:grid;place-items:center;background:#fffae84a;border:2px solid #29394cb3;border-radius:50%;box-shadow:inset 0 0 0 5px #fff7df55;cursor:move}
+.planet .walk-pad i{width:48px;height:48px;transform:translate(var(--pad-x,0),var(--pad-y,0));pointer-events:none;border-radius:100%;background:#fff9e9e0;box-shadow:2px 3px #304158a9;border:2px solid var(--ink)}
+.planet .sky-stats{position:absolute;top:1px;bottom:auto;left:6px;color:#26394d;background:transparent;font-size:10px}
+@media(max-width:610px){
+  .planet .paper-tools{gap:11px}
+  .planet .paper-menu,.planet .paper-tools button{width:45px;height:45px}
+  .planet .paper-go{left:56%;max-width:45vw;font-size:13px;padding:6px 10px;gap:6px}
+  .planet .paper-top{max-width:calc(100vw - 95px)}
+  .planet .paper-top button:first-child{min-width:0;gap:6px}
+  .planet .paper-top span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .planet .walk-pad{width:100px;height:100px;bottom:calc(var(--foot) + 48px)}
+}
+@media(max-height:470px){.planet .paper-tools{gap:7px}.planet .paper-tools button,.planet .paper-menu{width:40px;height:40px}.planet .walk-pad{bottom:var(--foot);width:98px;height:98px}}
