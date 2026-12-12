@@ -275,6 +275,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 {t.settings.voiceSectionDesc(voices.length, localCount, networkCount, englishVoices.length)}
               </p>
+              <a href="/voice/CREDITS.txt" target="_blank" rel="noreferrer" className="text-xs underline">
+                {settings.language==='ru'?'Встроенные записи китайской речи · CC BY-SA':'Mandarin recordings · CC BY-SA'}
+              </a>
             </div>
           </div>
 

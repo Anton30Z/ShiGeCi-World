@@ -1,33 +1,21 @@
-import {
-  BookOpen,
-  CalendarCheck2,
-  Languages,
-  Layers,
-  Moon,
-  PenTool,
-  Settings,
-  Sun,
-  WifiOff,
-  X,
-  UserRound,
-} from 'lucide-react';
+import { ArrowLeft, Moon, Settings, Sun, UserRound, WifiOff, X } from 'lucide-react';
+import { World, Mark } from './world/World';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DashboardView } from './components/DashboardView';
 import { AccountPanel } from './components/AccountPanel';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PWAInstallButton } from './components/PWAInstallButton';
-import { QuizSession } from './components/QuizSession';
-import { SettingsView } from './components/SettingsView';
-import { StudySession } from './components/StudySession';
-import { TonesTrainerView } from './components/TonesTrainerView';
-import { TopicsView } from './components/TopicsView';
-import { VocabularyView } from './components/VocabularyView';
-import { WritingStudioView } from './components/WritingStudioView';
+const QuizSession = React.lazy(() => import('./components/QuizSession').then(m => ({ default: m.QuizSession })));
+const SettingsView = React.lazy(() => import('./components/SettingsView').then(m => ({ default: m.SettingsView })));
+const StudySession = React.lazy(() => import('./components/StudySession').then(m => ({ default: m.StudySession })));
+const TonesTrainerView = React.lazy(() => import('./components/TonesTrainerView').then(m => ({ default: m.TonesTrainerView })));
+const TopicsView = React.lazy(() => import('./components/TopicsView').then(m => ({ default: m.TopicsView })));
+const VocabularyView = React.lazy(() => import('./components/VocabularyView').then(m => ({ default: m.VocabularyView })));
+const WritingStudioView = React.lazy(() => import('./components/WritingStudioView').then(m => ({ default: m.WritingStudioView })));
 
 const CardLabView = React.lazy(() =>
   import('./components/cardlab/CardLabView').then((m) => ({ default: m.CardLabView }))
 );
-import { ActiveGameHost } from './components/games/ActiveGameHost';
+const ActiveGameHost = React.lazy(() => import('./components/games/ActiveGameHost').then(m => ({ default: m.ActiveGameHost })));
 import type { ActiveGameId } from './components/games/GamesSection';
 import { RADICAL_BRICK_WORDS } from './data/radicalsCurriculum';
 import { STARTER_HSK1_WORDS } from './data/starterHsk1';
@@ -52,6 +40,8 @@ import {
   DEFAULT_DAILY_STATS,
   getLocalDateString,
   getYesterdayDateString,
+  hydrateCardDates,
+  currentStats,
   loadCustomWords,
   loadDailyStats,
   loadProgress,
@@ -160,13 +150,11 @@ export default function App() {
   const [writingSeedWord, setWritingSeedWord] = useState<string>(initialUI.writingSeedWord);
 
   const [levelWords, setLevelWords] = useState<VocabWord[]>(STARTER_HSK1_WORDS);
-  const [levelSource, setLevelSource] = useState<
-    'cache' | 'network' | 'starter-fallback' | 'loading' | 'empty'
-  >('loading');
   const [levelLoadError, setLevelLoadError] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const fetchSeqRef = useRef(0);
   const accountIdRef = useRef<string | null>(null);
+  const firstRefresh = useRef(true);
   const serverSyncReadyRef = useRef(false);
   const serverSaveChainRef = useRef<Promise<unknown>>(Promise.resolve());
 
@@ -201,17 +189,25 @@ export default function App() {
   const refreshAccount = useCallback(async () => {
     try {
       const next = await api<AccountState>('/me');
-      if (next.user?.id !== accountIdRef.current) {
+      const userId = next.user?.id ?? null;
+      const ownerKey = 'world_learning_owner';
+      const previous = firstRefresh.current ? localStorage.getItem(ownerKey) : accountIdRef.current;
+      if (userId !== accountIdRef.current || userId !== previous) {
         serverSyncReadyRef.current = false;
-        accountIdRef.current = next.user?.id || null;
-        setSessionQueue(null);
-        setQuizWords(null);
+        if (userId !== previous) {
+          setSessionQueue(null);
+          setQuizWords(null);
+        }
         if (next.user) {
           const remote = await api<{ progress: Record<string, WordProgress>; dailyStats: DailyStats; customWords: VocabWord[] } | null>('/learning');
           if (remote) {
-            setProgressMap(remote.progress);
-            setDailyStats(remote.dailyStats);
-            setCustomWords(remote.customWords);
+            const hydrated: Record<string, WordProgress> = {};
+            for (const [key, item] of Object.entries(remote.progress)) {
+              if (item?.card) hydrated[key] = { ...item, card: hydrateCardDates(item.card) };
+            }
+            setProgressMap(hydrated);
+            setDailyStats(currentStats(remote.dailyStats));
+            setCustomWords(Array.isArray(remote.customWords) ? remote.customWords : []);
           } else if (!localStorage.getItem('shigeci_migrated_account_v1')) {
             await api('/learning/import', 'POST', { progress: loadProgress(), dailyStats: loadDailyStats(), customWords: loadCustomWords() });
             localStorage.setItem('shigeci_migrated_account_v1', next.user.id);
@@ -222,8 +218,16 @@ export default function App() {
           }
           if (!localStorage.getItem('shigeci_migrated_account_v1')) localStorage.setItem('shigeci_migrated_account_v1', next.user.id);
           serverSyncReadyRef.current = true;
+          localStorage.setItem(ownerKey, next.user.id);
+        } else {
+          localStorage.removeItem(ownerKey);
+          setProgressMap({});
+          setDailyStats({ ...DEFAULT_DAILY_STATS, date: getLocalDateString() });
+          setCustomWords([]);
         }
+        accountIdRef.current = userId;
       }
+      firstRefresh.current = false;
       setAccount(next);
       setAccountError('');
     } catch (error) {
@@ -246,7 +250,7 @@ export default function App() {
     serverSaveChainRef.current = serverSaveChainRef.current.then(async () => {
       if (accountIdRef.current === userId) await api('/learning', 'PUT', payload);
     }).catch(() => setAccountError('Не удалось сохранить прогресс на сервере'));
-  }, [progressMap, dailyStats, customWords, account?.user]);
+  }, [progressMap, dailyStats, customWords, account?.user?.id]);
 
   useEffect(() => {
     if (!toast) return;
@@ -280,12 +284,10 @@ export default function App() {
     const seq = ++fetchSeqRef.current;
     if (levels.length === 0) {
       setLevelWords([]);
-      setLevelSource('empty');
       setLevelLoadError(null);
       return;
     }
 
-    setLevelSource('loading');
     setLevelLoadError(null);
     const result = await loadHskLevels(levels, forceRefresh);
     if (seq !== fetchSeqRef.current) return;
@@ -294,7 +296,6 @@ export default function App() {
     setLevelWords(levels.includes(1)
       ? [...result.words, ...STARTER_HSK1_WORDS.filter((word) => !loadedIds.has(word.id))]
       : result.words);
-    setLevelSource(result.source);
     if (result.error) {
       setLevelLoadError(result.error);
     }
@@ -393,9 +394,13 @@ export default function App() {
   }, [sessionKey]);
 
   const claimWords = useCallback(async (words: VocabWord[]): Promise<VocabWord[] | null> => {
+    if (!words.length) return [];
     if (!account?.user) {
+      const starters = new Set(STARTER_HSK1_WORDS.slice(0, 30).map(w => w.id));
+      const allowed = words.filter(w => starters.has(w.id));
+      if (allowed.length) return allowed;
       setShowAccount(true);
-      showToast('Войдите в аккаунт, чтобы изучать слова', 'info');
+      showToast(settings.language === 'ru' ? 'Войдите, чтобы продолжить за пределами стартовой подборки' : 'Sign in to continue beyond the starter set', 'info');
       return null;
     }
     try {
@@ -411,7 +416,7 @@ export default function App() {
       showToast(error instanceof Error ? error.message : 'Ошибка сервера', 'warning');
       return null;
     }
-  }, [account?.user, refreshAccount, showToast]);
+  }, [account?.user, refreshAccount, showToast, settings.language]);
 
   const visibleWords = useMemo(() => {
     if (account?.access?.full) return levelWords;
@@ -433,6 +438,10 @@ export default function App() {
     );
 
     if (queue.length === 0) {
+      if (!account?.access?.full && visibleWords.length && visibleWords.every(w => progressMap[w.id])) {
+        setShowAccount(true);
+        return;
+      }
       showToast(t.toasts.noCardsDue, 'info');
       return;
     }
@@ -711,109 +720,43 @@ export default function App() {
     setActiveTab('writing');
   }, []);
 
-  const navItems: { id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-    { id: 'today', label: t.nav.today, icon: CalendarCheck2 },
-    { id: 'topics', label: t.nav.topics, icon: Layers },
-    { id: 'vocabulary', label: t.nav.vocabulary, icon: BookOpen },
-    { id: 'writing', label: t.nav.writing, icon: PenTool },
-    { id: 'settings', label: t.nav.settings, icon: Settings },
-  ];
-
+  const home = activeTab === 'today' && !sessionQueue && !quizWords && !showTonesTrainer;
+  const ru = settings.language === 'ru';
+  const returnHome = () => {
+    setActiveTab('today');
+    setSessionQueue(null);
+    setQuizWords(null);
+    setShowTonesTrainer(false);
+    window.scrollTo(0, 0);
+  };
   return (
-    <div className="relative min-h-dvh pb-24 md:pb-12">
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
-        <div className="absolute -top-32 -left-24 h-96 w-96 rounded-full bg-teal-400/20 blur-3xl dark:bg-teal-500/15" />
-        <div className="absolute top-1/3 -right-24 h-[28rem] w-[28rem] rounded-full bg-sky-400/18 blur-3xl dark:bg-sky-500/12" />
-        <div className="absolute -bottom-32 left-1/3 h-80 w-80 rounded-full bg-emerald-300/15 blur-3xl dark:bg-emerald-500/10" />
-      </div>
-
-      {/* Top Navigation Bar */}
-      <header className="glass-nav sticky top-0 z-30 border-b">
-        <div className="mx-auto flex h-14 md:h-16 max-w-6xl items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6">
-          <button
-            type="button"
-            onClick={() => {
-              setSessionQueue(null);
-              setQuizWords(null);
-              setShowTonesTrainer(false);
-              setActiveTab('today');
-            }}
-            className="text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0"
-          >
-            <span>Shi Ge Ci</span>
-            <span className="ml-1.5 font-hanzi text-teal-700 dark:text-teal-300">十个词</span>
-          </button>
-
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium">
-            {navItems.map((item) => {
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    if (item.id !== 'today') {
-                      setSessionQueue(null);
-                      setQuizWords(null);
-                      setShowTonesTrainer(false);
-                    }
-                    setActiveTab(item.id);
-                  }}
-                  className={`py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
-                    isActive
-                      ? 'border-teal-600 text-teal-700 dark:border-teal-400 dark:text-teal-300 font-semibold'
-                      : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowAccount(true)}
-              className="glass-subtle inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-slate-700 dark:text-slate-200"
-              title="Личный кабинет"
-            >
-              <UserRound className="h-4 w-4" />
-              <span className="hidden sm:inline">{account?.user?.login || 'Войти'}</span>
-            </button>
-            <PWAInstallButton compact t={t.pwa} closeLabel={t.common.close} />
-            <button
-              type="button"
-              onClick={() =>
-                handleUpdateSettings({ language: settings.language === 'ru' ? 'en' : 'ru' })
-              }
-              className="glass-subtle inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-slate-700 hover:bg-white/80 dark:text-slate-200 dark:hover:bg-slate-800/70 whitespace-nowrap shrink-0"
-              aria-label={t.settings.languageTitle}
-              title={t.settings.languageTitle}
-            >
-              <Languages className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
-              {settings.language.toUpperCase()}
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                handleUpdateSettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' })
-              }
-              className="glass-subtle inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-700 hover:bg-white/80 dark:text-slate-200 dark:hover:bg-slate-800/70 shrink-0"
-              aria-label={t.common.toggleTheme}
-              title={t.common.toggleTheme}
-            >
-              {settings.theme === 'dark' ? (
-                <Sun className="h-4 w-4 text-amber-400" />
-              ) : (
-                <Moon className="h-4 w-4 text-slate-700" />
-              )}
-            </button>
-          </div>
+    <div className={home ? 'world-home' : 'learning-space relative min-h-dvh pb-12'}>
+      <World hidden={!home} busy={!!activeGame || showCardLab || (showAccount && !!account)}
+        login={account?.user?.login} settings={settings} daily={dailyStats} due={dueCount} words={visibleWords}
+        learned={totalLearnedCount} mastered={masteredCount} count={visibleWords.length} error={levelLoadError}
+        onTravel={i => {
+          if (i === 0) void handleStartSession(!dueCount && dailyStats.newWordsToday >= settings.dailyNewLimit);
+          if (i === 1) handlePracticeWriting(writingSeedWord);
+          if (i === 2) handleOpenTonesTrainer();
+          if (i === 3) setActiveTab('topics');
+        }}
+        onLevel={handleToggleLevel} onRefresh={() => fetchLevels(settings.activeHskLevels, true)}
+        onLab={() => setShowCardLab(true)} onQuickTest={handleStartQuickQuiz} onGame={setActiveGame}
+        onDictionary={() => setActiveTab('vocabulary')} onSettings={() => setActiveTab('settings')}
+        onAccount={() => setShowAccount(true)} speak={handleSpeak}/>
+      {!home && <header className="study-top">
+        <div>
+          <button onClick={returnHome}><ArrowLeft/>{ru?'К миру':'World'}</button>
+          <Mark/>
+          <PWAInstallButton compact t={t.pwa} closeLabel={t.common.close}/>
+          <button aria-label={t.settings.languageTitle} onClick={() => handleUpdateSettings({language: ru?'en':'ru'})}>{settings.language.toUpperCase()}</button>
+          <button aria-label={t.common.toggleTheme} onClick={() => handleUpdateSettings({theme:settings.theme === 'dark'?'light':'dark'})}>{settings.theme === 'dark'?<Sun/>:<Moon/>}</button>
+          <button aria-label={ru?'Личный кабинет':'Account'} onClick={() => setShowAccount(true)}><UserRound/></button>
+          <button aria-label={t.nav.settings} onClick={() => {returnHome();setActiveTab('settings');}}><Settings/></button>
         </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-5 sm:pt-8">
+      </header>}
+      {!home && <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-5 sm:pt-8">
+        <React.Suspense fallback={<div className="world-loading" role="status">十个词</div>}>
         <ErrorBoundary
           t={t.errorBoundary}
           onResetView={() => {
@@ -873,29 +816,7 @@ export default function App() {
                 onStartQuiz={handleStartQuiz}
                 onExitSession={() => setSessionQueue(null)}
               />
-            ) : (
-              <DashboardView
-                settings={settings}
-                dailyStats={dailyStats}
-                dueCount={dueCount}
-                masteredCount={masteredCount}
-                totalLearnedCount={totalLearnedCount}
-                activeLevelWordCount={visibleWords.length}
-                activeLevelSource={levelSource}
-                levelLoadError={levelLoadError}
-                t={t}
-                onStartSession={handleStartSession}
-                onStartQuickQuiz={handleStartQuickQuiz}
-                onOpenTonesTrainer={handleOpenTonesTrainer}
-                onOpenCardLab={() => setShowCardLab(true)}
-                onOpenRadicals={() => setActiveTab('topics')}
-                onToggleLevel={handleToggleLevel}
-                onRefreshLevels={() => fetchLevels(settings.activeHskLevels, true)}
-                onOpenVocabulary={() => setActiveTab('vocabulary')}
-                onOpenTopics={() => setActiveTab('topics')}
-                onStartGame={(gameId) => setActiveGame(gameId)}
-              />
-            ))}
+            ) : null)}
 
           {activeTab === 'topics' && (
             <TopicsView
@@ -952,7 +873,8 @@ export default function App() {
             />
           )}
         </ErrorBoundary>
-      </main>
+        </React.Suspense>
+      </main>}
 
       {!isOnline && (
         <div className="fixed bottom-20 md:bottom-5 left-4 z-40 glass-surface flex items-center gap-2 rounded-2xl px-3.5 py-2 text-xs font-medium text-amber-800 dark:text-amber-300">
@@ -965,7 +887,7 @@ export default function App() {
         {settings.language === 'ru' ? 'Прогресс не сохранён на устройстве. Скачайте копию до закрытия вкладки.' : 'Progress could not be saved. Download a backup before closing this tab.'}
         <button className="ml-2 underline" onClick={handleExportBackup}>{settings.language === 'ru' ? 'Скачать копию' : 'Download backup'}</button>
       </div>}
-      {accountError && <div role="alert" className="fixed top-2 inset-x-2 z-[89] mx-auto max-w-lg rounded-xl bg-amber-100 p-3 text-sm text-amber-950">
+      {accountError && (showAccount || account?.user) && <div role="alert" className="fixed top-2 inset-x-2 z-[89] mx-auto max-w-lg rounded-xl bg-amber-100 p-3 text-sm text-amber-950">
         Сервер аккаунтов недоступен: {accountError}. <button className="underline" onClick={() => void refreshAccount()}>Повторить</button>
       </div>}
       {toast && (
@@ -985,39 +907,6 @@ export default function App() {
         </div>
       )}
 
-      <nav
-        aria-label="Mobile navigation"
-        className="glass-nav fixed bottom-0 left-0 right-0 z-40 border-t md:hidden pb-safe"
-      >
-        <div className="grid h-16 grid-cols-5 items-center">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  if (item.id !== 'today') {
-                    setSessionQueue(null);
-                    setQuizWords(null);
-                    setShowTonesTrainer(false);
-                  }
-                  setActiveTab(item.id);
-                }}
-                className={`flex min-h-[48px] flex-col items-center justify-center gap-1 transition-colors ${
-                  isActive
-                    ? 'text-teal-600 dark:text-teal-400 font-semibold'
-                    : 'text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                <Icon className="h-5 w-5" />
-                <span className="text-[11px] tracking-tight">{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
       {showCardLab && (
         <ErrorBoundary
           t={t.errorBoundary}
@@ -1049,16 +938,18 @@ export default function App() {
           t={t.errorBoundary}
           onResetView={() => setActiveGame(null)}
         >
+          <React.Suspense fallback={<div className="world-loading" role="status">夜市</div>}>
           <ActiveGameHost
             activeGame={activeGame}
             vocabWords={[...customWords, ...visibleWords]}
             language={settings.language}
-            isDark={settings.theme === 'dark'}
+            isDark={true}
             toneColorsEnabled={settings.toneColorsEnabled}
             canvasT={t.canvas}
             onSpeak={handleSpeak}
             onClose={() => setActiveGame(null)}
           />
+          </React.Suspense>
         </ErrorBoundary>
       )}
       {showAccount && account && <AccountPanel state={account} onRefresh={refreshAccount} onClose={() => setShowAccount(false)} onOpenBonus={() => {

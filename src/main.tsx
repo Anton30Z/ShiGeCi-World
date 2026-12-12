@@ -2,6 +2,12 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import './index.css';
+import '@fontsource-variable/manrope';
+import '@fontsource/cormorant-garamond/600.css';
+import './world/world.css';
+import './world/lanterns.css';
+import './world/river.css';
+import './components/games/arcade.css';
 
 if (import.meta.env.DEV) {
   // Clean up any previously registered dev service workers and caches that could trigger reload loops

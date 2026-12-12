@@ -14,10 +14,10 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
-          name: 'Shi Ge Ci — 十个词',
-          short_name: 'Shi Ge Ci',
+          name: 'ShiGeCi World — 十个词',
+          short_name: 'ShiGeCi World',
           description: 'Offline-capable Mandarin Chinese trainer with 10 new words per day, FSRS spaced repetition, native TTS audio, and interactive stroke-order writing.',
-          theme_color: '#0d9488',
+          theme_color: '#131835',
           background_color: '#090d16',
           display: 'standalone',
           start_url: '/',
@@ -46,8 +46,13 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,json}'],
+          globPatterns: ['voice/starter-*.pack','voice/CREDITS.txt','**/*.{js,css,html,ico,png,svg,webp,woff,woff2,json}'],
           runtimeCaching: [
+            {
+              urlPattern: /\/voice\/words-[a-f0-9]+\.pack$/i,
+              handler: 'CacheFirst',
+              options: {cacheName:'shigeci-voice', expiration:{maxEntries:36}}
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
@@ -126,11 +131,11 @@ export default defineConfig(() => {
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     server: {
-      proxy: { '/api': 'http://127.0.0.1:3001' },
+      proxy: { '/api': 'http://127.0.0.1:3010' },
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

@@ -1,3 +1,4 @@
+import { ArcadeEffects, Introduction, artwork } from './Arcade';
 import {
   Crosshair,
   Flame,
@@ -335,7 +336,9 @@ export const AudioShooterGame: React.FC<AudioShooterGameProps> = ({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-[#f3f7f9] text-slate-900 dark:bg-[#090d16] dark:text-slate-100 select-none overflow-hidden">
+    <div data-stage={gameState} data-game="audio-shooter" style={artwork('audio-shooter')}
+      className="arcade-screen dark fixed inset-0 z-50 flex h-[100dvh] flex-col text-slate-100 select-none overflow-hidden">
+      <ArcadeEffects score={score} finished={gameState==='GAME_OVER'}/>
       <header className="glass-nav shrink-0 border-b px-4 py-2.5 sm:px-6">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-2">
           <button
@@ -385,19 +388,7 @@ export const AudioShooterGame: React.FC<AudioShooterGameProps> = ({
       <main className="mx-auto flex w-full max-w-2xl flex-1 min-h-0 flex-col gap-3 px-4 py-3 sm:px-6 sm:py-4">
         {gameState === 'TITLE_MENU' ? (
           <div className="glass-surface my-auto rounded-3xl p-6 sm:p-8 space-y-6">
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-teal-700 dark:text-teal-300">
-                {isRu ? 'Аркада запоминания · Игра 3' : 'Memory Arcade · Game 3'}
-              </p>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-                {isRu ? 'Звуковой тир' : 'Audio Target Shoot'}
-              </h1>
-              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                {isRu
-                  ? 'Слушайте китайское слово и успейте «сбить» правильный иероглиф среди 4 движущихся мишеней, пока он не ушёл за нижнюю границу.'
-                  : 'Listen to the spoken Mandarin word and hit the matching character among 4 descending targets before it escapes.'}
-              </p>
-            </div>
+            <Introduction game="audio-shooter" ru={isRu}/>
 
             <div className="flex items-center justify-between pt-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 font-mono-num">
@@ -406,7 +397,7 @@ export const AudioShooterGame: React.FC<AudioShooterGameProps> = ({
               </span>
               <button
                 type="button"
-                onClick={startGame}
+                data-launch onClick={startGame}
                 className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-teal-600 px-7 py-3 text-sm font-semibold text-white shadow-lg shadow-teal-600/25 hover:bg-teal-700"
               >
                 <Play className="h-4 w-4" />

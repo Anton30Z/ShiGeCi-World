@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const app = express();
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL || 'postgres://shigeci:shigeci@localhost:5432/shigeci' });
-const port = Number(process.env.PORT || 3001);
-const cookieName = 'shigeci_session';
+const port = Number(process.env.PORT || 3010);
+const cookieName = 'shigeci_world_session';
 const freeLimit = 30;
 const maxSessionAge = 30 * 24 * 60 * 60 * 1000;
 
@@ -158,7 +158,7 @@ app.post('/api/learning/import', route(async (req, res) => {
     await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [user.id]);
     const existing = await client.query('SELECT 1 FROM learning_state WHERE user_id=$1', [user.id]);
     if (existing.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Прогресс уже импортирован' }); }
-    await client.query('INSERT INTO learning_state(user_id,progress,daily_stats,custom_words) VALUES($1,$2,$3,$4)', [user.id, progress, dailyStats, customWords]);
+    await client.query('INSERT INTO learning_state(user_id,progress,daily_stats,custom_words) VALUES($1,$2,$3,$4)', [user.id, progress, dailyStats, JSON.stringify(customWords)]);
     const ids = Object.keys(progress).filter((id) => id.length > 0 && id.length <= 100).slice(0, 10000);
     for (const id of ids) await client.query('INSERT INTO word_unlocks(user_id,word_id) VALUES($1,$2) ON CONFLICT DO NOTHING', [user.id, id]);
     await client.query('COMMIT');
@@ -172,7 +172,7 @@ app.put('/api/learning', route(async (req, res) => {
   if (!progress || typeof progress !== 'object' || Array.isArray(progress) || !dailyStats || typeof dailyStats !== 'object' || Array.isArray(dailyStats) || !Array.isArray(customWords)) {
     return res.status(400).json({ error: 'Неверный формат прогресса' });
   }
-  await pool.query('INSERT INTO learning_state(user_id,progress,daily_stats,custom_words) VALUES($1,$2,$3,$4) ON CONFLICT(user_id) DO UPDATE SET progress=$2,daily_stats=$3,custom_words=$4,updated_at=now()', [user.id, progress, dailyStats, customWords]);
+  await pool.query('INSERT INTO learning_state(user_id,progress,daily_stats,custom_words) VALUES($1,$2,$3,$4) ON CONFLICT(user_id) DO UPDATE SET progress=$2,daily_stats=$3,custom_words=$4,updated_at=now()', [user.id, progress, dailyStats, JSON.stringify(customWords)]);
   res.json({ ok: true });
 }));
 

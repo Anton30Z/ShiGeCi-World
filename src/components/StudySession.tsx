@@ -213,7 +213,7 @@ export const StudySession: React.FC<StudySessionProps> = ({
   const isLast = currentIndex === queue.length - 1;
 
   return (
-    <div className="fixed inset-0 z-50 flex h-[100dvh] flex-col overflow-y-auto bg-[#f3f7f9] px-3 py-2 dark:bg-[#090d16] [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-xl">
+    <div className="study-float fixed inset-0 z-50 flex h-[100dvh] flex-col overflow-y-auto bg-[#f3f7f9] px-3 py-2 dark:bg-[#090d16] [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-xl">
       {/* Clean Top Bar */}
       <div className="flex items-center justify-between gap-3">
         <button

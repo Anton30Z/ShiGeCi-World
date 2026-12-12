@@ -1,3 +1,4 @@
+import { ArcadeEffects, Introduction, artwork } from './Arcade';
 import {
   ArrowRight,
   Flame,
@@ -573,7 +574,9 @@ export const HanziBuilderGame: React.FC<HanziBuilderGameProps> = ({
   const nextRequiredIdx = filledSlots.findIndex((s) => s === null);
 
   return (
-    <div className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-[#f3f7f9] text-slate-900 dark:bg-[#090d16] dark:text-slate-100 select-none overflow-hidden">
+    <div data-stage={gameState} data-game="builder" style={artwork('builder')}
+      className="arcade-screen dark fixed inset-0 z-50 flex h-[100dvh] flex-col text-slate-100 select-none overflow-hidden">
+      <ArcadeEffects score={score} finished={gameState==='GAME_OVER'}/>
       {/* Top HUD */}
       <header className="glass-nav shrink-0 border-b px-4 py-2.5 sm:px-6">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-2">
@@ -656,19 +659,7 @@ export const HanziBuilderGame: React.FC<HanziBuilderGameProps> = ({
       <main className="mx-auto flex w-full max-w-2xl flex-1 min-h-0 flex-col gap-3 px-4 py-3 sm:px-6 sm:py-4">
         {gameState === 'TITLE_MENU' ? (
           <div className="glass-surface my-auto rounded-3xl p-6 sm:p-8 space-y-6">
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-sky-700 dark:text-sky-300">
-                {isRu ? 'Аркада запоминания · Игра 2' : 'Memory Arcade · Game 2'}
-              </p>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
-                {isRu ? 'Сборка иероглифов и фраз' : 'Shi Ge Ci · Word Builder'}
-              </h1>
-              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                {isRu
-                  ? 'Внизу показано слово на русском, сверху летят разные кирпичики и знаки. Ловите нужные части и собирайте: сначала составные иероглифы, затем обычные знаки, затем слова и целые предложения.'
-                  : 'See the target meaning below while parts fall from the top. Tap the matching pieces to build: composite bricks first, then everyday characters, multi-character words, and full sentences.'}
-              </p>
-            </div>
+            <Introduction game="builder" ru={isRu}/>
 
             <div className="space-y-2">
               <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
@@ -713,7 +704,7 @@ export const HanziBuilderGame: React.FC<HanziBuilderGameProps> = ({
               </span>
               <button
                 type="button"
-                onClick={startGame}
+                data-launch onClick={startGame}
                 className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-teal-600 px-7 py-3 text-sm font-semibold text-white shadow-lg shadow-teal-600/25 hover:bg-teal-700 active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
               >
                 <Play className="h-4 w-4" />

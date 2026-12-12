@@ -1,3 +1,4 @@
+import { ArcadeEffects, Introduction, artwork } from './Arcade';
 import {
   Flame,
   Heart,
@@ -199,7 +200,9 @@ export const QuickDialogueGame: React.FC<QuickDialogueGameProps> = ({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-[#f3f7f9] text-slate-900 dark:bg-[#090d16] dark:text-slate-100 select-none overflow-hidden">
+    <div data-stage={gameState} data-game="quick-dialogue" style={artwork('quick-dialogue')}
+      className="arcade-screen dark fixed inset-0 z-50 flex h-[100dvh] flex-col text-slate-100 select-none overflow-hidden">
+      <ArcadeEffects score={score} finished={gameState==='GAME_OVER'}/>
       <header className="glass-nav shrink-0 border-b px-4 py-2.5 sm:px-6">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-2">
           <button
@@ -245,19 +248,7 @@ export const QuickDialogueGame: React.FC<QuickDialogueGameProps> = ({
       <main className="mx-auto flex w-full max-w-2xl flex-1 min-h-0 flex-col gap-4 px-4 py-4 sm:px-6 overflow-y-auto">
         {gameState === 'TITLE_MENU' ? (
           <div className="glass-surface my-auto rounded-3xl p-6 sm:p-8 space-y-6">
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-teal-700 dark:text-teal-300">
-                {isRu ? 'Аркада запоминания · Игра 8' : 'Memory Arcade · Game 8'}
-              </p>
-              <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
-                {isRu ? 'Быстрый диалог' : 'Quick Dialogue Sprint'}
-              </h1>
-              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                {isRu
-                  ? 'Собеседник задаёт вопрос на китайском и произносит его вслух. Успейте выбрать логичный по смыслу ответ из 3 фраз!'
-                  : 'Hear and read an everyday Mandarin question, then pick the most natural reply out of 3 options before time runs out!'}
-              </p>
-            </div>
+            <Introduction game="quick-dialogue" ru={isRu}/>
             <div className="flex items-center justify-between pt-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 font-mono-num">
                 <Trophy className="h-4 w-4 text-amber-500" />
@@ -265,7 +256,7 @@ export const QuickDialogueGame: React.FC<QuickDialogueGameProps> = ({
               </span>
               <button
                 type="button"
-                onClick={startGame}
+                data-launch onClick={startGame}
                 className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-teal-600 px-7 py-3 text-sm font-semibold text-white shadow-lg shadow-teal-600/25 hover:bg-teal-700"
               >
                 <Play className="h-4 w-4" />

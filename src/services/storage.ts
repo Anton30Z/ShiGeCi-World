@@ -213,7 +213,7 @@ export async function getOfflineCacheStats(): Promise<{ cachedLevels: HskLevel[]
   }
 }
 
-function hydrateCardDates(card: Card): Card {
+export function hydrateCardDates(card: Card): Card {
   const due = new Date(card.due);
   const lastReview = card.last_review ? new Date(card.last_review) : undefined;
   if (Number.isNaN(due.getTime())) {
@@ -293,26 +293,23 @@ export function saveSettings(settings: AppSettings): void {
   }
 }
 
-export function loadDailyStats(): DailyStats {
+export function currentStats(parsed: DailyStats): DailyStats {
   const today = getLocalDateString();
   const yesterday = getYesterdayDateString();
+  if (parsed.date === today) return { ...DEFAULT_DAILY_STATS, ...parsed };
+  const keep = parsed.lastStudyDate === today || parsed.lastStudyDate === yesterday;
+  return { ...DEFAULT_DAILY_STATS, date: today, streak: keep ? parsed.streak : 0,
+    lastStudyDate: parsed.lastStudyDate ?? null };
+}
+
+export function loadDailyStats(): DailyStats {
+  const today = getLocalDateString();
   try {
     const combined = localStorage.getItem(LS_LEARNING);
     const raw = combined ? null : readWithLegacyMigration(LS_DAILY, LEGACY_LS_DAILY);
     if (!raw && !combined) return { ...DEFAULT_DAILY_STATS, date: today };
     const parsed = (combined ? JSON.parse(combined).dailyStats : JSON.parse(raw!)) as DailyStats;
-    if (parsed.date === today) {
-      return parsed;
-    }
-    // New day rollover: reset daily counters, preserve streak if studied yesterday or today
-    const streakValid = parsed.lastStudyDate === today || parsed.lastStudyDate === yesterday;
-    return {
-      date: today,
-      newWordsToday: 0,
-      reviewsToday: 0,
-      streak: streakValid ? parsed.streak : 0,
-      lastStudyDate: parsed.lastStudyDate ?? null,
-    };
+    return currentStats(parsed);
   } catch {
     return { ...DEFAULT_DAILY_STATS, date: today };
   }

@@ -1,3 +1,4 @@
+import { ArcadeEffects, Introduction, artwork } from './Arcade';
 import {
   Flame,
   Pause,
@@ -439,7 +440,9 @@ export const HanziTetrisGame: React.FC<HanziTetrisGameProps> = ({
   const activeFloorRows = activeRound ? getColumnHeight(lockedTiles, activeRound.col) : 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-[#f3f7f9] text-slate-900 dark:bg-[#090d16] dark:text-slate-100 select-none overflow-hidden">
+    <div data-stage={gameState} data-game="tetris" style={artwork('tetris')}
+      className="arcade-screen dark fixed inset-0 z-50 flex h-[100dvh] flex-col text-slate-100 select-none overflow-hidden">
+      <ArcadeEffects score={score} finished={gameState==='GAME_OVER'}/>
       {/* Top HUD */}
       <header className="glass-nav shrink-0 border-b px-4 py-2.5 sm:px-6">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
@@ -501,19 +504,7 @@ export const HanziTetrisGame: React.FC<HanziTetrisGameProps> = ({
       <main className="mx-auto flex w-full max-w-2xl flex-1 min-h-0 flex-col gap-3 px-4 py-3 sm:px-6 sm:py-4">
         {gameState === 'TITLE_MENU' ? (
           <div className="glass-surface my-auto rounded-3xl p-6 sm:p-8 space-y-6">
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-teal-700 dark:text-teal-300">
-                {isRu ? 'Аркада запоминания · Игра 1' : 'Memory Arcade · Game 1'}
-              </p>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
-                {isRu ? 'Тетрис · Shi Ge Ci' : 'Shi Ge Ci · Tetris Drop'}
-              </h1>
-              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                {isRu
-                  ? 'Сверху падает иероглиф, снизу — 3 варианта перевода. Успейте выбрать верный до падения. Ошибка или таймаут — блок падает и остаётся в стакане. 5 верных подряд очищают нижний ряд.'
-                  : 'A character falls from the top while 3 translations appear below. Tap the right meaning before it lands. Mistakes stack up in the well — 5 in a row clears the bottom row.'}
-              </p>
-            </div>
+            <Introduction game="tetris" ru={isRu}/>
 
             <div className="space-y-4">
               <div className="space-y-2">
@@ -597,7 +588,7 @@ export const HanziTetrisGame: React.FC<HanziTetrisGameProps> = ({
               </span>
               <button
                 type="button"
-                onClick={startGame}
+                data-launch onClick={startGame}
                 className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-teal-600 px-7 py-3 text-sm font-semibold text-white shadow-lg shadow-teal-600/25 hover:bg-teal-700 active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
               >
                 <Play className="h-4 w-4" />

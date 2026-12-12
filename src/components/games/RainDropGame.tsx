@@ -1,3 +1,4 @@
+import { ArcadeEffects, Introduction, artwork } from './Arcade';
 import {
   Droplets,
   Flame,
@@ -602,7 +603,9 @@ export const RainDropGame: React.FC<RainDropGameProps> = ({
   }, [arenaSize.height, dropProgress]);
 
   return (
-    <div className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-[#f3f7f9] text-slate-900 dark:bg-[#090d16] dark:text-slate-100 select-none overflow-hidden">
+    <div data-stage={gameState} data-game="rain-drop" style={artwork('rain-drop')}
+      className="arcade-screen dark fixed inset-0 z-50 flex h-[100dvh] flex-col text-slate-100 select-none overflow-hidden">
+      <ArcadeEffects score={score} finished={gameState==='GAME_OVER'}/>
       {/* Top HUD */}
       <header className="glass-nav shrink-0 border-b px-4 py-2.5 sm:px-6">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-2">
@@ -701,20 +704,7 @@ export const RainDropGame: React.FC<RainDropGameProps> = ({
       <main className="mx-auto flex w-full max-w-2xl flex-1 min-h-0 flex-col gap-3 px-4 py-3 sm:px-6 sm:py-4">
         {gameState === 'TITLE_MENU' ? (
           <div className="glass-surface my-auto rounded-3xl p-6 sm:p-8 space-y-5 overflow-y-auto max-h-full">
-            <div className="space-y-2">
-              <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300">
-                <Droplets className="h-3.5 w-3.5" />
-                {isRu ? 'Аркада запоминания · Игра 10' : 'Memory Arcade · Game 10'}
-              </p>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
-                {isRu ? 'Капли слов · Shi Ge Ci' : 'Word Rain · Shi Ge Ci'}
-              </h1>
-              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                {isRu
-                  ? 'Снизу 3 перевода, сверху по очереди падают 3 иероглифа-капли. Успейте поймать хотя бы один — слово прозвучит на китайском, и через секунду откроется новый набор. Промах или падение — капля красиво растекается по поверхности, не заполняя экран.'
-                  : '3 translations sit below while 3 character droplets fall one by one. Catch just 1 to hear its Mandarin audio and jump to the next set after 1 second. Missed droplets splash and spread across the water surface without filling the screen.'}
-              </p>
-            </div>
+            <Introduction game="rain-drop" ru={isRu}/>
 
             <div className="space-y-4">
               <div className="space-y-2">
@@ -832,7 +822,7 @@ export const RainDropGame: React.FC<RainDropGameProps> = ({
               </span>
               <button
                 type="button"
-                onClick={startGame}
+                data-launch onClick={startGame}
                 className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-sky-600 px-7 py-3 text-sm font-semibold text-white shadow-lg shadow-sky-600/25 hover:bg-sky-700 active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
               >
                 <Play className="h-4 w-4" />

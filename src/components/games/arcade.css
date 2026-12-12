@@ -1,0 +1,185 @@
+/* Night Market */
+.arcade-library h2{margin-bottom:16px}
+.arcade-tabs{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:24px}
+.arcade-tabs button,.arcade-record{font-size:13px;font-weight:700;line-height:1.4;color:#ebebff;
+  padding:9px 17px;border:1px solid #dbd3ff32;border-radius:20px;background:#8d92c012}
+.arcade-tabs button[aria-pressed=true]{color:#ffda91;border-color:#fbc46a9c;background:#ffbf491c}
+.arcade-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.arcade-list button{
+  position:relative;aspect-ratio:.9;overflow:hidden;border-radius:19px;
+  border:1px solid color-mix(in srgb,var(--accent) 56%,transparent);
+  background:#0d162c;box-shadow:0 6px 20px #07122a66;
+}
+.jade-dialog .arcade-list button:hover{
+  transform:perspective(480px) translateY(-4px) rotateX(4deg);
+  box-shadow:0 8px 30px color-mix(in srgb,var(--accent) 21%,transparent);color:var(--accent)
+}
+.cover-paint,.arcade-painting>div,.arcade-screen:before,.arcade-screen[data-game="quick-dialogue"] main .glass-surface.p-6:before{
+  background:url(/world/arcade.webp) var(--cover)/500% 200%;
+}
+.cover-paint{position:absolute;width:100%;aspect-ratio:1;top:0;left:0;transition:transform .45s}
+.arcade-list button:hover .cover-paint{transform:scale(1.09)}
+.arcade-list button:after,.arcade-screen [data-launch]:after{
+  content:'';width:42%;height:200%;position:absolute;left:-85%;top:-50%;transform:rotate(24deg);
+  background:linear-gradient(90deg,transparent,#fff3,transparent);transition:left .6s;pointer-events:none;
+}
+.arcade-list button:hover:after,.arcade-screen [data-launch]:hover:after{left:140%}
+.arcade-record{display:flex;align-items:center;gap:5px;padding:3px 8px;position:absolute;top:11px;right:10px;color:#ffd991;font-size:11px;background:#081432d6}
+.arcade-record svg,.cover-title svg{width:14px;height:14px}
+.cover-title{position:absolute;inset:auto 0 0;display:flex;align-items:center;justify-content:space-between;
+  gap:4px;padding:41px 14px 15px;text-align:left;font-size:clamp(14px,1.22vw,17px);line-height:1.25;
+  font-weight:800;color:#fff7e5;text-shadow:0 2px 6px #000;background:linear-gradient(transparent,#0b142ec7 45%,#0b142e 87%)}
+.cover-title svg{color:var(--accent);width:15px;flex:none}
+.arcade-screen{
+  overflow:clip;
+  isolation:isolate;color:#f8f6ff;--glow:color-mix(in srgb,var(--accent) 27%,transparent);
+  background:linear-gradient(#091434b9,#11153682 48%,#0b112edb),url(/world/dusk.webp) center/cover;
+}
+.arcade-screen:before{
+  content:'';position:absolute;inset:50% auto auto 50%;translate:-50% -50%;
+  width:max(100vw,100vh);aspect-ratio:1;z-index:-2;
+  filter:blur(5px) saturate(1.15);opacity:.48;mix-blend-mode:screen;
+}
+.arcade-screen:after{
+  content:'';position:absolute;inset:0;z-index:-1;
+  background:radial-gradient(ellipse at 50% 50%,transparent 12%,#07112b77 71%,#060e24e8);
+}
+.arcade-air{position:absolute;inset:0;pointer-events:none;z-index:-1}
+.arcade-air i{width:5px;height:5px;position:absolute;rotate:45deg;background:var(--accent);
+  box-shadow:0 0 10px 1px var(--accent);animation:sky-ascend 9s linear infinite}
+.arcade-air i:nth-child(even){width:3px;height:3px;border-radius:100%;animation-duration:6s}
+.arcade-screen header.glass-nav{
+  color:#f9f6ef;background:linear-gradient(90deg,#0e152ed1,#121832b3,#0e152ed1);
+  border-color:var(--glow);box-shadow:0 6px 34px #0c102947;backdrop-filter:blur(20px)
+}
+.arcade-screen header button:hover{color:var(--accent)}
+.arcade-screen [data-launch]{
+  background:linear-gradient(120deg,var(--accent),#fff4cb);border:1px solid var(--accent);
+  color:#17203b;box-shadow:0 3px 27px var(--glow);font-weight:800;font-size:15px;
+  position:relative;overflow:hidden;border-radius:14px;min-height:51px;justify-content:center;
+  transition:filter .24s,transform .24s;
+}
+.arcade-screen [data-launch]:hover{filter:brightness(1.1);transform:translateY(-2px)}
+.arcade-screen main{scrollbar-width:thin;scrollbar-color:var(--glow) transparent;overscroll-behavior:contain}
+.arcade-screen .glass-surface{
+  background:linear-gradient(143deg,#233055eb,#0c1735f5);border:1px solid var(--glow);
+  box-shadow:0 14px 45px #070f2a52,inset 0 1px 1px #ffffff29;
+}
+.arcade-screen .glass-subtle{background:#17284999;border-color:#ccd5ff3d}
+.arcade-screen[data-stage="TITLE_MENU"] main{
+  overflow-y:auto;max-width:1050px;align-items:center;padding:24px;
+}
+.arcade-screen[data-stage="TITLE_MENU"] main>.glass-surface {
+  position:relative;isolation:isolate;width:100%;min-height:min(54vh,490px);flex:none;max-height:none;
+  border-radius:28px;overflow:hidden;padding:clamp(22px,3.4vw,50px) clamp(24px,3vw,46px) clamp(22px,3.4vw,50px) 46%;
+  background:linear-gradient(140deg,#273456fa,#0c1531fa);box-shadow:0 30px 100px #020512a1;
+  display:flex;flex-direction:column;justify-content:center;animation:market-open .45s cubic-bezier(.2,.8,.2,1);
+}
+@keyframes market-open {from{transform:perspective(850px) rotateX(6deg) translateY(18px);opacity:0}to{opacity:1;transform:none}}
+.arcade-intro{margin-bottom:24px}
+.arcade-intro .sky-chapter{font-size:10px;letter-spacing:.2em;color:var(--accent)}
+.arcade-intro .sky-chapter i{background:linear-gradient(90deg,transparent,var(--accent))}
+.arcade-intro .sky-chapter i:after{background:var(--accent)}
+.arcade-intro h1,.arcade-screen h2{font:600 clamp(40px,3.75vw,58px)/1 var(--title);letter-spacing:-.03em;color:#fff3d8;text-wrap:balance;margin:12px 0 16px}
+.arcade-screen h2{font-size:37px;margin:0 0 18px}
+.arcade-intro p{font-size:15px;line-height:1.65;font-weight:500;color:#d8dfef}
+.arcade-painting{
+  position:absolute;inset:0 auto 0 0;width:43%;overflow:hidden;z-index:-1;
+  mask-image:linear-gradient(90deg,#000 79%,transparent);
+}
+.arcade-painting>div{
+  position:absolute;top:50%;left:50%;translate:-50% -50%;aspect-ratio:1;width:100%;min-width:100%;min-height:100%;
+  height:100%;width:auto;
+  animation:market-float 8s ease-in-out infinite alternate
+}
+@keyframes market-float {from{transform:scale(1.03)}to{transform:scale(1.1) translateY(-1.6%)}}
+.arcade-screen[data-stage="TITLE_MENU"] main button:not([data-launch]){
+  border-radius:13px;transition:filter .15s,border-color .2s;
+}
+.arcade-screen[data-stage="TITLE_MENU"] main button:not(.glass-subtle,[data-launch]){
+  border:1px solid var(--accent);box-shadow:inset 0 0 12px var(--glow);background-color:var(--glow);color:#fff;
+}
+.arcade-screen main button:not(:disabled):hover{filter:brightness(1.18);border-color:var(--accent)}
+.arcade-screen main button:active{scale:.97}
+.arcade-screen main button{touch-action:manipulation}
+.arcade-screen main .relative.flex-1.overflow-hidden{
+  background:linear-gradient(180deg,#0a1437ec,#1020429c,#17213bf2);
+  border-color:var(--glow);box-shadow:inset 0 -32px 80px #101a37c2,inset 0 0 20px var(--glow),0 10px 35px #04051f55;
+}
+.arcade-screen main button.border-transparent{border:1px solid var(--glow);transition:border-color .22s,box-shadow .22s,scale .2s}
+.arcade-screen main button.border-transparent:hover{box-shadow:inset 0 0 30px var(--glow),0 0 24px var(--glow)}
+.arcade-screen .glass-surface.border-emerald-500{background:#183e3d;border-color:#45efb6;box-shadow:0 0 26px #32db9659}
+.arcade-screen .glass-surface.border-rose-500{background:#55233f;border-color:#ff627c}
+.arcade-screen[data-game="memory-pairs"] main>div.grid {perspective:1200px}
+.arcade-screen [data-card]{position:relative;transform-style:preserve-3d;box-shadow:0 4px 0 #15132b,0 10px 20px #0205194d}
+.arcade-screen [data-card="back"] {
+  color:#ffdf98;border:1px solid #ffc487a6;outline:1px solid #fec2768a;outline-offset:-6px;
+  background:radial-gradient(ellipse at 50% 35%,#cd4c41b8,transparent 80%),
+    repeating-conic-gradient(from 45deg,#91303a 0 25%,#732239 0 50%) 0 0 / 18px 18px;
+}
+.arcade-screen [data-card="back"]:hover{transform:rotateY(-9deg) translateY(-4px);box-shadow:0 2px 26px var(--glow)}
+.card-stamp{display:flex;align-items:center;justify-content:center;font-family:var(--font-hanzi);font-size:clamp(20px,3vw,37px);
+  color:#ffde9b;width:clamp(36px,6vw,69px);aspect-ratio:1;border-radius:100%;border:1px solid currentColor;outline:1px solid currentColor;outline-offset:4px}
+.arcade-screen [data-card="face"] {animation:flip-tile .31s ease-out;background:linear-gradient(135deg,#2c3e61,#111d39);border-color:#fae6ad}
+.arcade-screen [data-card="matched"] {background:#183d46c9;animation:pair-ok .6s ease-out;border-color:#7df0b1a3}
+@keyframes flip-tile{0%{transform:rotateY(90deg)}100%{transform:none}}
+@keyframes pair-ok{38%{transform:translateZ(50px);box-shadow:0 0 36px #63ffc8}}
+.arcade-screen[data-game="tetris"] main .will-change-transform>div:not(.border-rose-500),
+.arcade-screen[data-game="builder"] main button.absolute:not(.bg-rose-500),
+.arcade-screen[data-game="audio-shooter"] main button.absolute:not(.bg-rose-500){
+  background:linear-gradient(135deg,#34496c,#14273d 50%,#101c30);
+  border:1px solid var(--accent);color:#fff7db;
+  box-shadow:0 5px 0 #111836,inset 0 -6px 18px var(--glow),inset 0 2px 3px #fffd,0 0 20px var(--glow)
+}
+.arcade-screen[data-game="audio-shooter"] main button.absolute{
+  outline:1px solid var(--glow);outline-offset:5px;border-radius:50%;aspect-ratio:1
+}
+.arcade-screen[data-game="rain-drop"] main .will-change-transform{filter:drop-shadow(0 0 12px #8cdcff6e)}
+.arcade-screen[data-game="odd-radical"] main button.glass-surface span.font-hanzi{color:#ffebbb;text-shadow:0 0 16px var(--glow)}
+.arcade-screen[data-game="tone-coaster"] main .glass-surface:has(canvas),
+.arcade-screen[data-game="stroke-blitz"] main .glass-surface:has(svg){border-color:var(--glow)}
+.arcade-screen[data-game="word-chain"] main button.glass-surface{box-shadow:0 5px 0 #2418379c,inset 0 0 26px #ffc5711b}
+.arcade-screen[data-game="quick-dialogue"] main .glass-surface.p-6:not(.my-auto){padding-left:99px;min-height:108px;display:flex;flex-direction:column;justify-content:center}
+.arcade-screen[data-game="quick-dialogue"] main .glass-surface.p-6:not(.my-auto):before{
+  content:"";position:absolute;top:50%;translate:0 -50%;left:16px;width:65px;aspect-ratio:1;border-radius:50%;border:2px solid var(--accent);
+}
+.arcade-screen[data-game="quick-dialogue"] main .glass-surface{position:relative}
+.arcade-hit{position:absolute;left:50%;top:39%;z-index:40;pointer-events:none}
+.arcade-hit i{position:absolute;inset:0;color:var(--accent);width:6px;height:9px;background:currentColor;box-shadow:0 0 12px currentColor;
+  animation:arcade-burst .84s cubic-bezier(.12,.7,.29,1) both;}
+.arcade-hit i:nth-child(odd){color:#ffdc85;width:4px;height:5px}
+.arcade-hit.finale i{animation-duration:1.34s;--length:min(40vw,42vh)!important}
+.arcade-hit:after{content:"";position:absolute;inset:-80px;border:2px solid var(--accent);border-radius:50%;box-shadow:0 0 38px var(--glow);animation:glow-ring .55s both}
+@keyframes arcade-burst{from{transform:rotate(var(--spin)) translateY(6px) scale(.1)}25%{opacity:1}to{transform:rotate(var(--spin)) translateY(var(--length)) rotate(100deg) scale(.25);opacity:0}}
+@keyframes glow-ring{from{opacity:.88;transform:scale(.02)}to{opacity:0;transform:scale(1.5)}}
+@media(max-width:950px){
+  .arcade-list{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .arcade-screen[data-stage="TITLE_MENU"] main>.glass-surface{padding-left:42%}
+  .arcade-painting{width:40%}
+}
+@media(max-width:759px){
+  .arcade-screen[data-stage="TITLE_MENU"] main{padding:14px}
+  .arcade-screen[data-stage="TITLE_MENU"] main>.glass-surface{
+    padding:clamp(145px,24vh,244px) 18px 24px;justify-content:flex-start;
+  }
+  .arcade-intro h1{font-size:36px}
+  .arcade-intro p{font-size:14px}
+  .arcade-painting{width:100%;height:clamp(160px,26vh,268px);mask-image:linear-gradient(#000 60%,transparent)}
+  .arcade-painting>div{height:auto;width:100%}
+  .arcade-screen [data-launch]{font-size:14px;padding:9px 16px}
+  .arcade-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+  .arcade-tabs{gap:6px;margin:9px 0 17px}
+  .arcade-tabs button{font-size:11px;padding:7px 10px}
+  .arcade-screen header .font-mono-num{font-size:11px}
+  .arcade-screen .font-hanzi{overflow-wrap:anywhere}
+}
+@media(max-width:530px){
+  .arcade-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cover-title{padding:36px 10px 10px}
+  .arcade-list button{border-radius:14px}
+  .arcade-tabs button{font-size:10px;padding:7px 8px}
+  .arcade-tabs{gap:4px}
+  .arcade-screen header{padding-inline:9px}
+  .arcade-screen [data-card]{border-radius:11px}
+}
+@media(prefers-reduced-motion:reduce){.arcade-hit,.arcade-air{display:none}}

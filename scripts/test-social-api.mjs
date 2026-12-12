@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 
-const base = process.env.TEST_API_URL || 'http://127.0.0.1:3001';
+const base = process.env.TEST_API_URL || 'http://127.0.0.1:3010';
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const suffix = randomBytes(5).toString('hex');
 const users = [];
@@ -27,6 +27,10 @@ try {
   users.push(`test_${suffix}`);
   assert.equal((await request('/learning/import', 'POST', { progress: {}, dailyStats: { date: '2026-12-10', newWordsToday: 0 }, customWords: [] }, user.cookie)).status, 200);
   assert.deepEqual((await request('/learning', 'GET', undefined, user.cookie)).data.progress, {});
+  assert.deepEqual((await request('/learning', 'GET', undefined, user.cookie)).data.customWords, []);
+  const customWords = [{id:'my-word', simplified:'你好', meanings:['hello'], meaningsRu:['привет']}];
+  assert.equal((await request('/learning', 'PUT', { progress: {}, dailyStats: { newWordsToday: 0 }, customWords }, user.cookie)).status, 200);
+  assert.deepEqual((await request('/learning', 'GET', undefined, user.cookie)).data.customWords, customWords);
 
   const claimed = await request('/words/claim', 'POST', { ids: Array.from({ length: 31 }, (_, i) => `test-word-${i}`) }, user.cookie);
   assert.equal(claimed.status, 200);

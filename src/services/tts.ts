@@ -236,6 +236,7 @@ export function hasChineseVoiceAvailable(): boolean {
 }
 
 export function stopSpeaking(): void {
+  stopClips();
   activePlaybackSeq++;
   if (pendingSpeakTimer !== null) {
     clearTimeout(pendingSpeakTimer);
@@ -323,6 +324,7 @@ function enqueueUtterance(
   onFailure: () => void
 ): void {
   const synth = window.speechSynthesis;
+  stopClips();
   const seq = ++activePlaybackSeq;
 
   if (pendingSpeakTimer !== null) {
@@ -389,11 +391,78 @@ function enqueueUtterance(
   }
 }
 
+interface Catalog {
+  packs: string[];
+  clips: Record<string,[number,number,number]>;
+  phrases: Record<string,string[]>;
+}
+let catalog: Promise<Catalog> | undefined;
+const packs = new Map<string,Promise<ArrayBuffer>>();
+const sources = new Set<AudioBufferSourceNode>();
+function stopClips() {
+  for(const source of sources) source.stop();
+  sources.clear();
+}
+async function asset(name:string) {
+  const response=await fetch('/voice/'+name);
+  if(!response.ok) throw Error(name);
+  return response;
+}
+
+async function recorded(word:string,rate:number):Promise<TtsSpeakResult> {
+  stopSpeaking();
+  wakeAudioOutput();
+  const seq=activePlaybackSeq,ctx=sharedAudioCtx;
+  if(!ctx)return {ok:false,reason:'unsupported'};
+  try {
+    catalog??=asset('catalog.json').then(r=>r.json()).catch(err=>{catalog=undefined;throw err;});
+    const data=await catalog!;
+    const keys=Object.hasOwn(data.clips,word)?[word]:data.phrases[word];
+    if(!Array.isArray(keys)||!keys.length)return {ok:false,reason:'no-zh-voice'};
+    const buffers=await Promise.all(keys.map(async key=>{
+      const [index,start,size]=data.clips[key];
+      const name=data.packs[index];
+      let pack=packs.get(name);
+      if(!pack){
+        if(packs.size>=4)packs.delete(packs.keys().next().value!);
+        pack=asset(name).then(r=>r.arrayBuffer()).catch(err=>{packs.delete(name);throw err;});
+        packs.set(name,pack);
+      }
+      return ctx.decodeAudioData((await pack).slice(start,start+size));
+    }));
+    if(seq!==activePlaybackSeq)return {ok:true};
+    if(ctx.state!=='running')return {ok:false,reason:'error'};
+    let time=ctx.currentTime+.01;
+    // Keep natural Mandarin pitch. Only space out syllables in slow mode.
+    await Promise.all(buffers.map(buffer=>new Promise<void>(finish=>{
+      const source=ctx.createBufferSource();
+      source.buffer=buffer;
+      source.connect(ctx.destination);
+      source.onended=()=>{sources.delete(source);source.disconnect();finish();};
+      sources.add(source);
+      const pcm=buffer.getChannelData(0);
+      let a=0,b=pcm.length;
+      while(a<b&&Math.abs(pcm[a])<.004)a++;
+      while(b>a&&Math.abs(pcm[b-1])<.004)b--;
+      const offset=Math.max(0,a/buffer.sampleRate-.04);
+      const duration=Math.min(buffer.duration,b/buffer.sampleRate+.06)-offset;
+      source.start(time,offset,duration);
+      time+=duration+(rate<.9?.11:0);
+    })));
+    return {ok:true};
+  }catch{
+    return seq===activePlaybackSeq?{ok:false,reason:'error'}:{ok:true};
+  }
+}
+
 export function speakMandarin(
   text: string,
   rate: number = 1.0,
   options: SpeakMandarinOptions = {}
 ): Promise<TtsSpeakResult> {
+  if(options.voiceMode!=='network' && !getMandarinVoices().length){
+    return recorded(text.trim(),rate);
+  }
   return new Promise((resolve) => {
     if (!isSpeechSupported()) {
       resolve({

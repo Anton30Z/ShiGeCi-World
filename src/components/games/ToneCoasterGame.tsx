@@ -1,3 +1,4 @@
+import { ArcadeEffects, Introduction, artwork } from './Arcade';
 import {
   Flame,
   Heart,
@@ -325,7 +326,9 @@ export const ToneCoasterGame: React.FC<ToneCoasterGameProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-[#f3f7f9] text-slate-900 dark:bg-[#090d16] dark:text-slate-100 select-none overflow-hidden">
+    <div data-stage={gameState} data-game="tone-coaster" style={artwork('tone-coaster')}
+      className="arcade-screen dark fixed inset-0 z-50 flex h-[100dvh] flex-col text-slate-100 select-none overflow-hidden">
+      <ArcadeEffects score={score} finished={gameState==='GAME_OVER'}/>
       <header className="glass-nav shrink-0 border-b px-4 py-2.5 sm:px-6">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-2">
           <button
@@ -371,19 +374,7 @@ export const ToneCoasterGame: React.FC<ToneCoasterGameProps> = ({
       <main className="mx-auto flex w-full max-w-2xl flex-1 min-h-0 flex-col gap-3 px-4 py-3 sm:px-6 overflow-y-auto">
         {gameState === 'TITLE_MENU' ? (
           <div className="glass-surface my-auto rounded-3xl p-6 sm:p-8 space-y-6">
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-violet-700 dark:text-violet-300">
-                {isRu ? 'Аркада запоминания · Игра 9' : 'Memory Arcade · Game 9'}
-              </p>
-              <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
-                {isRu ? 'Башня тонов' : 'Tone Coaster'}
-              </h1>
-              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                {isRu
-                  ? 'Слушайте слог и свайпайте прямо на карточке нужную траекторию тона (ровно, вверх, галочка, вниз) — или нажимайте на одну из 4 горок внизу.'
-                  : 'Listen to the character and swipe its tone contour right across the pad (flat, rising, dipping, falling) — or tap one of the 4 tone tracks below.'}
-              </p>
-            </div>
+            <Introduction game="tone-coaster" ru={isRu}/>
             <div className="flex items-center justify-between pt-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 font-mono-num">
                 <Trophy className="h-4 w-4 text-amber-500" />
@@ -391,7 +382,7 @@ export const ToneCoasterGame: React.FC<ToneCoasterGameProps> = ({
               </span>
               <button
                 type="button"
-                onClick={startGame}
+                data-launch onClick={startGame}
                 className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-teal-600 px-7 py-3 text-sm font-semibold text-white shadow-lg shadow-teal-600/25 hover:bg-teal-700"
               >
                 <Play className="h-4 w-4" />

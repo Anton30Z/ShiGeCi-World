@@ -1,0 +1,12 @@
+Mandarin audio recordings in ShiGeCi World
+
+Source: https://github.com/hugolpz/audio-cmn/tree/f759a0f18f27690742957619e1248ed91e9b3f2c
+Word recordings: © 2009 Yue Tan, The Shtooka Project (cmn-caen-tan).
+http://packs.shtooka.net/cmn-caen-tan/readme.txt
+https://creativecommons.org/licenses/by-sa/3.0/us/
+Syllable recordings: © 2013 Wang Chen (王琛), Hugo Lopez and Nicolas Vion.
+https://creativecommons.org/licenses/by-sa/3.0/
+Audio collection and compression: Hugo Lopez, PLIDAM, INALCO. Recording software and support: Nicolas Vion.
+
+The included recordings retain their CC BY-SA licences. The original MP3s from 64k and 24k-abr have been grouped without transcoding. The player can play clips consecutively for words without a whole-word recording.
+In catalog.json, clips maps a Chinese word or an @pinyin syllable to [pack number, starting byte, byte length]. The file name comes from packs. See scripts/pack-voice.mjs.
