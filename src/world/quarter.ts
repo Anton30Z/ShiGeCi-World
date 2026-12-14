@@ -1,7 +1,8 @@
 import * as T from 'three';
 import {Model,randomStream,type Point} from './mesh';
 import {ink} from './ink';
-import {R,sites,schools,shops,routes,roads,ponds,frameAt,offset,nearest,doors} from './globe';
+import {R,destinations,sites,schools,shops,routes,roads,ponds,frameAt,offset,nearest,doors,atVenue,feet} from './globe';
+import {venues,type Venue} from './city';
 import {places} from './places';
 const {PI,sin,cos}=Math;
 const cream='#f4efcf',brick='#cd5342',wood='#684747',dark='#34414c',teal='#327876',sun='#ffb949',glass='#749d9f';
@@ -127,6 +128,51 @@ function streetProp(id:number){
   }
   return ink(m);
 }
+function storefront(venue:Venue){
+  const m=new Model(867+venue.id,true),g=new T.Group();
+  const tea=venue.key==='tea',market=venue.key==='market',station=venue.key==='station';
+  const color=venue.color;
+  m.box(0,1.85,0,4.32,4.24,3.46,tea?'#ffe7b0':'#ffe2bb');
+  m.box(0,1.15,1.8,3.95,2.55,.1,wood);
+  m.box(0,1.07,1.889,1.21,2.18,.085,'#3f534e');
+  for(const s of [-1,1]){
+    m.box(s*1.29,1.36,1.879,1.03,1.36,.075,tea?'#ffbc69':glass);
+    for(let k=-2;k<=2;k++)m.box(s*1.29+k*.21,1.37,1.934,.038,1.39,.04,wood);
+    m.box(s*1.29,1.63,1.946,1.07,.042,.07,wood);
+    m.post(s*1.98,-.18,2,.093,3.25,brick);
+    lamp(m,s*1.76,2.39,2.24);
+    if(tea||market){
+      m.box(s*1.37,.36,2.15,1.06,.78,.48,wood);
+      for(let k=0;k<5;k++){
+        if(market)m.oval(s*1.37+k*.19-.38,.84,2.19,.12,.12,.124,k%2?brick:sun);
+        else m.post(s*1.37+k*.19-.38,.738,2.17,.065,.196,cream,.09);
+      }
+    }
+  }
+  for(let k=-6;k<=6;k++){
+    const x=k*.37,h=3.16+.26*(k/6)**4;
+    m.box(x,h,1.93,.375,.128,1.47,market&&k%2?cream:color);
+    m.box(x,h-.18,2.61,.373,.32,.07,market&&k%2?cream:color);
+    m.box(x,h-.3,2.655,.371,.037,.013,sun);
+  }
+  m.box(0,4,0,4.92,.23,3.96,dark);
+  if(station){
+    m.oval(0,4.36,1.89,.72,.72,.088,dark);
+    m.oval(0,4.36,1.98,.636,.636,.036,cream);
+    m.pole([0,4.36,2.024],[.23,4.66,2.024],.029,dark);
+    m.pole([0,4.36,2.024],[-.38,4.53,2.024],.023,dark);
+  }else{
+    for(const s of [-1,1])for(let x=-12;x<=12;x++){
+      const h=4.18+.43*(x/12)**4;
+      m.pole([x*.2,5.22,0],[x*.2,h,s*2.06],.123,dark);
+      m.oval(x*.2,h,s*2.06,.104,.105,.14,teal);
+    }
+    m.box(0,5.24,0,5.14,.174,.25,teal);
+  }
+  m.box(0,2.474,2.38,2.49,.65,.146,wood);
+  g.add(sign(venue.hanzi,2.34,.547,0,2.476,2.461,color),ink(m));
+  return g;
+}
 function cart(id:number){
   const m=new Model(id,true);
   const paint=[sun,teal,brick,'#f2986a',glass][id];
@@ -183,6 +229,13 @@ export function quarter(){
       for(let k=0;k<16;k++)terrain.pole(wire(k,z),wire(k+1,z),.012,dark,.012,4);
       for(const k of [0,16])terrain.pole(offset(p,(k-8)*.686,z).multiplyScalar(R).toArray() as Point,wire(k,z),.042,dark);
     }
+    if(i===0){
+      for(let k=-4;k<=4;k++){
+        const a=(k:number):Point=>offset(p,k*.975,2.08).multiplyScalar(R+4.36+k*k*.029).toArray() as Point;
+        if(k<4)terrain.pole(a(k),a(k+1),.018,dark);
+        const [x,y,z]=a(k);lamp(terrain,x,y-.31,z);
+      }
+    }
     const v=offset(p,2.51,4.8);
     place(v,streetProp(4*i),Math.PI,.21);
   }
@@ -192,7 +245,7 @@ export function quarter(){
       for(let i=0;i<9;i++)terrain.quad(arc(k,i*.42),arc(k+1,i*.42),arc(k+1,(i+1)*.42),arc(k,(i+1)*.42),i===8?'#ffdb9a':'#49bfc4');
     }
   }
-  const ground=ink(terrain);ground.castShadow=false;globe.add(ground);
+
   function place(p:T.Vector3,mesh:T.Object3D,yaw:number,r:number,id=-1){
     mesh.position.copy(p).multiplyScalar(R);
     mesh.quaternion.copy(frameAt(p));mesh.rotateY(yaw);globe.add(mesh);
@@ -203,12 +256,33 @@ export function quarter(){
   for(const [i,p] of sites.entries()){
     place(offset(p,i%2?3.91:-3.91,-6.52),cart(i),i%2?-.34:.34,1.85);
     for(const s of [-1,1]){
-      if(s===(i%2?-1:1))place(offset(p,s*5.5,1.18),house(20+i+(s+1)*3),-s*PI/2,2.43);
+      if(i>0&&s===(i%2?-1:1))place(offset(p,s*5.5,1.18),house(20+i+(s+1)*3),-s*PI/2,2.43);
       place(offset(p,s*3.13,9.54),streetProp(s>0?1:3),-s*PI/2,.49);
     }
   }
   function clear(p:T.Vector3,r:number){
-    return blocks.every(b=>b.p.distanceTo(p)*R>b.r+r+.61)&&nearest(p,doors).distance>r+1.2&&nearest(p,ponds).distance>r+3.42;
+    return nearest(p,arrivals).distance>r+2&&blocks.every(b=>b.p.distanceTo(p)*R>b.r+r+.61)&&nearest(p,doors).distance>r+1.2&&nearest(p,ponds).distance>r+3.42;
+  }
+  const arrivals=destinations.map((_,i)=>feet(atVenue(i)));
+  for(const [i,p] of destinations.entries()){
+    const venue=venues[i];
+    place(p,storefront(venue),venue.yaw,2.68,venue.id);
+    if(!i)continue;
+    // Tile the square in tangent coordinates, then project it onto the planet.
+    const tile=(x:number,z:number)=>offset(p,x,z).multiplyScalar(R+.082).toArray() as Point;
+    for(let x=-5;x<5;x++)for(let z=-2;z<10;z++){
+      terrain.quad(tile(x,z),tile(x+1,z),tile(x+1,z+1),tile(x,z+1),
+        Math.abs(x+.5)>3?'#a8b5ac':(x+z)%2?'#e2ceab':'#dbc7a6');
+    }
+  }
+  for(const [i,p] of destinations.entries()){
+    if(!i)continue;
+    for(const side of [-1,1]){
+      const sideHouse=offset(p,side*6.6,5);
+      if(clear(sideHouse,2.46))place(sideHouse,house(23+i),-side*PI/2,2.46);
+      const prop=offset(p,side*3.35,3.5);
+      if(clear(prop,.45))place(prop,streetProp(i*4),0,.45);
+    }
   }
   for(const line of routes.slice(0,9)){
     for(let j=4;j<line.length-3;j+=5){
@@ -227,7 +301,8 @@ export function quarter(){
   }
   for(let j=0;j<125;j++){
     const v=new T.Vector3(rnd()-.5,rnd()-.5,rnd()-.5).normalize();
-    if(clear(v,.4)&&nearest(v,roads).distance>3.3)place(v,streetProp(j*4+3),0,.31);
+    if(clear(v,.4)&&nearest(v,arrivals).distance>5&&nearest(v,roads).distance>3.3)place(v,streetProp(j*4+3),0,.31);
   }
+  const ground=ink(terrain);ground.castShadow=false;globe.add(ground);
   return {globe,blocks};
 }

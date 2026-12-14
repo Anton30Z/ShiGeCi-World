@@ -1,4 +1,4 @@
-import { Model, type Point } from './mesh';
+import { Model, type Point } from '../mesh';
 
 const gold = '#ffc25b', pale = '#fff2ac', red = '#ed4228', timber = '#6c242e', lacquer = '#ab2431';
 const slate = ['#344561','#414567','#475478','#525783','#69587d'];

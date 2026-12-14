@@ -396,6 +396,7 @@ interface Catalog {
   clips: Record<string,[number,number,number]>;
   phrases: Record<string,string[]>;
 }
+let dialog:Promise<Catalog>|undefined;
 let catalog: Promise<Catalog> | undefined;
 const packs = new Map<string,Promise<ArrayBuffer>>();
 const sources = new Set<AudioBufferSourceNode>();
@@ -437,7 +438,11 @@ async function recorded(word:string,rate:number):Promise<TtsSpeakResult> {
   if(!ctx)return {ok:false,reason:'unsupported'};
   try {
     catalog??=asset('catalog.json').then(r=>r.json()).catch(err=>{catalog=undefined;throw err;});
-    const data=await catalog!;
+    let data=await catalog!;
+    if(!data.clips[word]&&!data.phrases[word]){
+      dialog??=asset('dialog.json').then(r=>r.json()).catch(err=>{dialog=undefined;throw err;});
+      data=await dialog!;
+    }
     const keys=Object.hasOwn(data.clips,word)?[word]:data.phrases[word];
     if(!Array.isArray(keys)||!keys.length)return {ok:false,reason:'no-zh-voice'};
     const bytes=await Promise.all(keys.map(async key=>{

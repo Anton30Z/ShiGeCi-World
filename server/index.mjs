@@ -160,7 +160,7 @@ app.post('/api/learning/import', route(async (req, res) => {
     const existing = await client.query('SELECT 1 FROM learning_state WHERE user_id=$1', [user.id]);
     if (existing.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Прогресс уже импортирован' }); }
     await client.query('INSERT INTO learning_state(user_id,progress,daily_stats,custom_words) VALUES($1,$2,$3,$4)', [user.id, progress, dailyStats, JSON.stringify(customWords)]);
-    const ids = Object.keys(progress).filter((id) => id.length > 0 && id.length <= 100).slice(0, 10000);
+    const ids = Object.keys(progress).filter((id) => !id.startsWith("scene-") && id.length > 0 && id.length <= 100).slice(0, 10000);
     for (const id of ids) await client.query('INSERT INTO word_unlocks(user_id,word_id) VALUES($1,$2) ON CONFLICT DO NOTHING', [user.id, id]);
     await client.query('COMMIT');
     res.json({ imported: ids.length, revision:1 });

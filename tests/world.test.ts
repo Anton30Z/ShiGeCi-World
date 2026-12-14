@@ -3,7 +3,7 @@ import {readFileSync,statSync} from 'node:fs';
 import {stalls} from '../src/world/places';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {island} from '../src/world/landmarks';
+import {island} from '../src/world/legacy/landmarks';
 import {places} from '../src/world/places';
 import {makeRounds,meaning} from '../src/world/rounds';
 import {STARTER_HSK1_WORDS as starters} from '../src/data/starterHsk1';

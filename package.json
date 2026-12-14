@@ -4,8 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "predev": "node scripts/strokes.mjs",
-    "prebuild": "node scripts/strokes.mjs",
+    "test": "node --import tsx scripts/strokes.mjs && node --import tsx --test tests/*.test.ts",
+    "predev": "node --import tsx scripts/strokes.mjs",
+    "prebuild": "node --import tsx scripts/strokes.mjs",
     "dev": "vite --port=3011 --host=127.0.0.1",
     "api": "node server/index.mjs",
     "build": "vite build",
@@ -45,5 +46,13 @@
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
     "vite-plugin-pwa": "^2.0.0"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": {
+        ".": "^14.0.6",
+        "minimatch": "^11.0.8"
+      }
+    }
   }
 }

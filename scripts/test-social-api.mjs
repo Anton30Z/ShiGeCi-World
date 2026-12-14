@@ -25,8 +25,9 @@ try {
   const user = await request('/auth/register', 'POST', { login: `test_${suffix}`, password: `SafePassword-${suffix}` });
   assert.equal(user.status, 200);
   users.push(`test_${suffix}`);
-  assert.equal((await request('/learning/import', 'POST', { progress: {}, dailyStats: { date: '2026-12-10', newWordsToday: 0 }, customWords: [] }, user.cookie)).status, 200);
-  assert.deepEqual((await request('/learning', 'GET', undefined, user.cookie)).data.progress, {});
+  const story={'scene-15-0':{attempts:1}};
+  assert.equal((await request('/learning/import', 'POST', { progress: story, dailyStats: { date: '2026-12-10', newWordsToday: 0 }, customWords: [] }, user.cookie)).data.imported, 0);
+  assert.deepEqual((await request('/learning', 'GET', undefined, user.cookie)).data.progress, story);
   assert.deepEqual((await request('/learning', 'GET', undefined, user.cookie)).data.customWords, []);
   const customWords = [{id:'my-word', simplified:'你好', meanings:['hello'], meaningsRu:['привет']}];
   const owner=(await request('/me','GET',undefined,user.cookie)).data.user.id;

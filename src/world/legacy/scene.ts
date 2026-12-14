@@ -1,10 +1,10 @@
 import {riverWalk,type Walk} from './riverWalk';
 import * as T from 'three';
 import { island, lantern } from './landmarks';
-import {festivalLights} from './lanterns';
-import type {LanternState} from './rounds';
-import { lastPlace, places } from './places';
-import { Model, randomStream, type Glow } from './mesh';
+import {festivalLights} from '../lanterns';
+import type {LanternState} from '../rounds';
+import { lastPlace, places } from '../places';
+import { Model, randomStream, type Glow } from '../mesh';
 
 const { sin, cos, PI, abs, min, max, round } = Math;
 const { lerp, damp } = T.MathUtils;

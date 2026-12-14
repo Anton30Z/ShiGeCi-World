@@ -1,3 +1,4 @@
+import {phrases,isPhrase} from './world/missions';
 import { ArrowLeft, Moon, Settings, Sun, UserRound, WifiOff, X } from 'lucide-react';
 import { World, Mark } from './world/World';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -397,7 +398,7 @@ export default function App() {
     let mastered = 0;
     let learned = 0;
 
-    const activeIds=new Set([...levelWords,...customWords].map(w=>w.id));
+    const activeIds=new Set([...levelWords,...customWords,...phrases].map(w=>w.id));
     for (const prog of Object.values(progressMap)) {
       const status = getWordLearningStatus(prog);
       if (status !== 'new') learned++;
@@ -417,10 +418,13 @@ export default function App() {
 
   const claimWords = useCallback(async (words: VocabWord[]): Promise<VocabWord[] | null> => {
     if (!words.length) return [];
+    const earned=words.filter(w=>isPhrase(w.id));
+    words=words.filter(w=>!isPhrase(w.id));
+    if(!words.length)return earned;
     if (!account?.user) {
       const starters = new Set(STARTER_HSK1_WORDS.slice(0, 30).map(w => w.id));
       const allowed = words.filter(w => starters.has(w.id));
-      if (allowed.length) return allowed;
+      if (allowed.length||earned.length) return [...allowed,...earned];
       setShowAccount(true);
       showToast(settings.language === 'ru' ? 'Войдите, чтобы продолжить за пределами стартовой подборки' : 'Sign in to continue beyond the starter set', 'info');
       return null;
@@ -433,7 +437,7 @@ export default function App() {
         setShowAccount(true);
         showToast('Бесплатные 30 новых слов открыты. Подтвердите подписки для продолжения.', 'info');
       }
-      return words.filter((word) => accepted.has(word.id));
+      return [...words.filter((word) => accepted.has(word.id)),...earned];
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Ошибка сервера', 'warning');
       return null;
@@ -452,9 +456,10 @@ export default function App() {
     return levelWords.filter((word) => visible.has(word.id));
   }, [account?.user?.id, account?.access?.full, account?.unlockedIds, levelWords, progressMap]);
 
+  const lessonWords=useMemo(()=>[...visibleWords,...phrases.filter(w=>progressMap[w.id])],[visibleWords,progressMap]);
   const handleStartSession = async (extraNew: boolean = false) => {
     const queue = buildDailySessionQueue(
-      visibleWords,
+      lessonWords,
       customWords,
       progressMap,
       settings.dailyNewLimit,
@@ -515,7 +520,7 @@ export default function App() {
 
   const handleStartQuickQuiz = useCallback(() => {
     const queue = buildDailySessionQueue(
-      visibleWords,
+      lessonWords,
       customWords,
       progressMap,
       Math.max(5, settings.dailyNewLimit),
@@ -534,7 +539,7 @@ export default function App() {
     }
     handleStartQuiz(words);
   }, [
-    visibleWords,
+    visibleWords,lessonWords,
     customWords,
     progressMap,
     settings.dailyNewLimit,
@@ -758,7 +763,7 @@ export default function App() {
   };
   return (
     <div className={home ? 'world-home' : 'learning-space relative min-h-dvh pb-12'}>
-      <World hidden={!home} busy={!!activeGame || showCardLab || (showAccount && !!account)}
+      <World key={account?.user?.id||'guest'} owner={account?.user?.id||'guest'} progress={progressMap} onMission={handleApplyQuizResults} hidden={!home} busy={!!activeGame || showCardLab || (showAccount && !!account)}
         login={account?.user?.login} settings={{...settings,activeHskLevels:effectiveLevels}} daily={dailyStats} due={dueCount} words={visibleWords}
         learned={totalLearnedCount} mastered={masteredCount} count={visibleWords.length} error={levelLoadError}
         onTravel={i => {

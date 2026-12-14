@@ -74,21 +74,42 @@ export function explorer(){
     shin.position.y=-.345;thigh.add(shin);body.add(sleeve,thigh);
     return {sleeve,thigh,shin,side};
   });
-  let phase=0;
-  return {root,animate(t:number,dt:number,speed:number,angle:number,air:number){
-    phase+=dt*(6+speed*6);
+  // Separately articulated scarf, satchel ornament and ribbon.
+  const accents=['#df4d38','#38acab','#9655bc'].map((tone,i)=>{
+    const m=new Model(20+i,true);
+    m.oval(0,1.294,0,.163,.08,.15,tone);
+    m.box(.105,.992,-.304,.34,.136,.018,tone);
+    m.oval(.105,.988,-.322,.029,.031,.01,gold);
+    const fabric=ink(m);body.add(fabric);
+    const strip=new Model(i,true);
+    strip.box(0,-.115,0,.07,.24,.019,tone);
+    strip.box(0,-.203,0,.071,.024,.021,gold);
+    const end=ink(strip);end.position.set(-.143,1.275,-.112);body.add(end);
+    return {fabric,end};
+  });
+  let phase=0,fall=0,landing=0;
+  return {root,animate(t:number,dt:number,speed:number,angle:number,air:number,outfit=0){
+    phase+=dt*(5.2+speed*7);
+    if(fall>0&&air===0)landing=1;
+    fall=air;landing*=Math.exp(-dt*12);
+    accents.forEach(({fabric,end},i)=>{
+      fabric.visible=end.visible=i===outfit;
+      end.rotation.x=.61+.79*speed+.13*Math.sin(t*4.2)+.17*air;
+      end.rotation.z=-.53+.16*Math.sin(t*3);
+    });
     const turn=angle-root.rotation.y;
     root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-15*dt));
-    body.position.y=.006*Math.sin(t*3)+speed*.051*Math.abs(Math.sin(phase))+air;
-    body.rotation.x=speed*.128;
-    head.rotation.y=.19*Math.sin(t*1.4)*(1-speed);
+    body.position.y=.006*Math.sin(t*3)+speed*.051*Math.abs(Math.sin(phase))+air-.094*landing;
+    body.rotation.x=speed*.16+.135*landing;
+    body.rotation.z=-.049*Math.sin(phase)*speed;
+    head.rotation.y=.27*Math.sin(t*1.4)*(1-speed)+.26*Math.sin(turn);
     head.rotation.x=.034*Math.sin(phase)*speed-.035;
     lids.scale.y=Math.max(.06,Math.min(1,Math.abs(t%3.8-2)*14));
     braid.rotation.x=.17+speed*.63+.22*Math.sin(phase);
     for(const {sleeve,thigh,shin,side} of limbs){
       const step=side*Math.sin(phase)*speed;
       thigh.rotation.x=-step*.79-.26*air;
-      shin.rotation.x= Math.max(0,side*Math.cos(phase))*.9*speed+.37*air;
+      shin.rotation.x= Math.max(0,side*Math.cos(phase))*.9*speed+.37*air+.36*landing;
       sleeve.rotation.x=step*.74-.11;
       sleeve.rotation.z=side*(.109+.045*Math.sin(t*2)+air*.91);
     }

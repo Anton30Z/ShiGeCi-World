@@ -1,8 +1,8 @@
 import * as T from 'three';
 import {district,span,junk,river} from './districts';
 import {traveler} from './traveler';
-import {lastPlace,stalls} from './places';
-import {randomStream,type Glow} from './mesh';
+import {lastPlace,stalls} from '../places';
+import {randomStream,type Glow} from '../mesh';
 import type {Flight} from './scene';
 
 const {sin,cos,PI,abs,min,max,round}=Math;

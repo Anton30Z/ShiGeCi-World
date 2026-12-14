@@ -9,3 +9,5 @@ coverage/
 .local/
 
 /public/strokes/
+
+/public/voice/dialog.*

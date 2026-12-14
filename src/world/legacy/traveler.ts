@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {Model} from './mesh';
+import {Model} from '../mesh';
 
 const coal='#392032',orange='#ed5525',cream='#fff4d4',jade='#148b92',gold='#ffbf54';
 const sides=[-1,1];

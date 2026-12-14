@@ -1,3 +1,4 @@
+import {venues} from './city';
 import {Quaternion,Vector3} from 'three';
 export const R=16;
 export const up=new Vector3(0,1,0);
@@ -46,3 +47,10 @@ sites.forEach((a,i)=>{
   const r=Array.from({length:86},(_,k)=>offset(a,0,(k-42)*.44));routes.push(r);roads.push(...r);
   for(let j=0;j<2;j++)for(let k=0;k<18;k++)roads.push(doors[i].clone().lerp(shops[i*2+j],k/18).normalize());
 });
+
+export const destinations=venues.map(v=>new Vector3(...v.normal).normalize());
+export function atVenue(index:number){
+  const rotation=new Quaternion().setFromAxisAngle(up,-venues[index].yaw).multiply(frameAt(destinations[index]).invert());
+  roll(rotation,0,index===0?4.35:6.18);
+  return rotation;
+}

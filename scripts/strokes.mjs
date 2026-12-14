@@ -1,4 +1,5 @@
 import {readFileSync,writeFileSync,copyFileSync,mkdirSync,existsSync} from 'node:fs';
+import {missions} from '../src/world/missions.ts';
 const source='node_modules/hanzi-writer-data/';
 const dir='public/strokes/';
 mkdirSync(dir,{recursive:true});
@@ -15,3 +16,28 @@ for(const char of new Set(words.join('')+'茶馆请再来一杯谢谢两我要�
 }
 for(const [k,pack] of byCode)writeFileSync(dir+k+'.json',JSON.stringify(pack));
 console.log('Offline strokes:',byCode.size,'packs, missing:',missing.join('')||'none');
+
+const catalog=JSON.parse(readFileSync('public/voice/catalog.json','utf8'));
+const lines=Object.values(missions).flat().flatMap(b=>[b.question,...b.answers]);
+const parts=[],clips={},phrases={};
+let length=0;
+for(const [line] of lines){
+  let text=line.replace(/[^\p{Script=Han}]/gu,'');
+  const keys=[];
+  while(text){
+    let k=text;
+    while(k&&!catalog.phrases[k]&&!catalog.clips[k])k=k.slice(0,-1);
+    if(!k)throw Error(text);
+    keys.push(...(catalog.phrases[k]??[k]));
+    text=text.slice(k.length);
+  }
+  phrases[line]=keys;
+  for(const key of keys){
+    if(clips[key])continue;
+    const [i,start,size]=catalog.clips[key];
+    parts.push(readFileSync('public/voice/'+catalog.packs[i]).subarray(start,start+size));
+    clips[key]=[0,length,size];length+=size;
+  }
+}
+writeFileSync('public/voice/dialog.pack',Buffer.concat(parts));
+writeFileSync('public/voice/dialog.json',JSON.stringify({packs:['dialog.pack'],clips,phrases}));

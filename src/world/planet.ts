@@ -1,13 +1,15 @@
+import {interior} from './interior';
 import * as T from 'three';
-import {arrival,feet,nearest,R,roll,sites,shops,up} from './globe';
+import {arrival,feet,nearest,R,roll,sites,shops,up,destinations,atVenue} from './globe';
 import {explorer} from './explorer';
 import {quarter} from './quarter';
 import {neighbors} from './neighbors';
 import {comic} from './ink';
 import {festivalLights} from './lanterns';
-import type {Flight} from './scene';
+import {venues,type Quality,type Flight} from './city';
 
 export interface Controls {
+  radar?:HTMLCanvasElement|null;quality:Quality;target:number;compass:HTMLButtonElement|null;outfit:number;
   stick:[number,number];teleport:number|null;overview:boolean;jump:boolean;
   onStep:()=>void;near:(id:number)=>void;enter:(id:number)=>void;
 }
@@ -27,6 +29,7 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
   const wander=neighbors(globe);
   hero.root.position.y=R+.06;scene.add(globe,hero.root);
   const spawn=(i:number)=>{
+    if(i>=15)return atVenue(i-15);
     const orientation=arrival(i);
     if(canvas.clientWidth<canvas.clientHeight){
       roll(orientation,0,1.31);
@@ -50,11 +53,12 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
   let dest:T.Vector3|null=null,drag:{x:number;y:number;startX:number;startY:number;id:number;moved:boolean}|null=null;
   let targetQ:T.Quaternion|null=null,last=0,t=0,raf=0,w=0,h=0,walk=0,step=0,facing=PI,air=0,vy=0;
   let pitch=0,turn=0,pan=0,zoom=0,around=-1,stopped=false;
-  let frames=0,measure=0,cap=1.65;
+  let frames=0,measure=0,cap=1.65,lastDraw=0,velocity=new T.Vector2(),stride=0;
+  let room:ReturnType<typeof interior>|undefined;
   let game:ReturnType<typeof festivalLights>|undefined;
   const clear=()=>{keys.clear();dest=null;drag=null;input.stick=[0,0];turn=0;};
   const key=(e:KeyboardEvent)=>{
-    if(flight.pause||flight.game||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(flight.pause||flight.visit||flight.game||e.ctrlKey||e.metaKey||e.altKey)return;
     if(['KeyA','KeyD','KeyS','KeyW','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','Space'].includes(e.code)){
       if(e.target instanceof HTMLButtonElement&&e.code==='Space')return;
       e.preventDefault();
@@ -63,7 +67,7 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
     }
   };
   const down=(e:PointerEvent)=>{
-    if(drag||flight.pause||flight.game||e.button!==0)return;
+    if(drag||flight.pause||flight.visit||flight.game||e.button!==0)return;
     canvas.setPointerCapture(e.pointerId);
     drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,id:e.pointerId,moved:false};
   };
@@ -98,21 +102,51 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
   canvas.addEventListener('pointercancel',cancel);canvas.addEventListener('webglcontextlost',lost);canvas.addEventListener('webglcontextrestored',restore);
   const pressed=(a:string,b?:string)=>Number(keys.has(a)||!!b&&keys.has(b));
   const local=new T.Vector3();
+  let lastRadar=-Infinity;
+  const markers=[...sites,...shops,...destinations];
+  function drawRadar(ms:number){
+    if(!input.radar||ms-lastRadar<100)return;
+    lastRadar=ms;
+    const ctx=input.radar.getContext('2d');
+    if(!ctx)return;
+    ctx.clearRect(0,0,128,128);
+    for(const [id,p] of markers.entries()){
+      local.copy(p).applyQuaternion(q);
+      const range=R*Math.acos(clamp(local.y,-1,1)),goal=id===input.target;
+      if(range>17&&!goal)continue;
+      const scale=Math.min(53,range*3.1)/Math.max(.0001,hypot(local.x,local.z));
+      ctx.fillStyle=goal?'#ffb139':id<5?'#fff8de':id<15?'#79e1ca':'#ff9174';
+      ctx.beginPath();ctx.arc(64+local.x*scale,64+local.z*scale,goal?8:id<5?6:4,0,2*PI);ctx.fill();
+    }
+  }
   function frame(ms:number){
     raf=requestAnimationFrame(frame);
-    if(stopped||document.hidden||flight.pause){if(last)clear();last=0;return;}
+    if(stopped||document.hidden||flight.pause){if(last)clear();last=measure=frames=0;return;}
+    const idle=!drag&&!keys.size&&!dest&&!targetQ&&!input.stick[0]&&!input.stick[1]&&!air&&!input.jump&&input.teleport===null&&!flight.game&&Math.abs(zoom-Number(input.overview))<.01&&walk<.015;
+    const limit=input.quality==='eco'?30:60;
+    if(ms-lastDraw<1000/(idle?(flight.still?8:24):limit)-1)return;
+    lastDraw=ms;
     const dt=last?clamp((ms-last)*.001,.0001,.05):.016;last=ms;
     if(!flight.still)t+=dt;
     const width=canvas.clientWidth,height=canvas.clientHeight;
     if(!width||!height)return;
-    const mobile=width<height,ratio=Math.min(devicePixelRatio,cap,mobile?1.5:1.65);
+    const mobile=width<height,ratio=Math.min(devicePixelRatio,input.quality==="eco"?1:input.quality==="high"?1.75:cap,mobile?1.5:1.75);
     if(w!==width||h!==height||ratio!==renderer.getPixelRatio()){
       w=width;h=height;renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);
       fx.resize(canvas.width,canvas.height);camera.aspect=w/h;
     }
     if(mapping!==input.overview){mapping=input.overview;clear();if(mapping)mapRotation.copy(q);}
+    if(flight.visit){
+      if(drag||keys.size||dest)clear();
+      room??=interior();
+      room.draw(flight.visit,w,h,t);
+      renderer.info.reset();
+      fx.draw(room.scene,room.camera,t,0);
+      if(report)report.textContent=w+"×"+h+" • "+renderer.info.render.calls+" calls • "+renderer.info.render.triangles+" △";
+      frames=measure=0;return;
+    }
     if(input.teleport!==null){
-      targetQ=spawn(input.teleport);input.teleport=null;clear();pitch=0;facing=PI;
+      around=-1;targetQ=spawn(input.teleport);input.teleport=null;clear();pitch=0;facing=PI;
     }
     if(targetQ){
       q.slerp(targetQ,flight.still?1:1-Math.exp(-dt*7));
@@ -132,7 +166,12 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
     if(mapping){roll(mapRotation,x*dt*16,z*dt*16);x=z=0;}
     if(flight.game){x=z=0;clear();}
     const k=Math.max(1,hypot(x,z));x/=k;z/=k;
-    const old=feet(q),speed=5.1;
+    if(mapping||flight.game||targetQ)velocity.set(0,0);
+    else velocity.lerp(new T.Vector2(x,z),flight.still?1:1-Math.exp(-dt*(x||z?12:21)));
+    if(velocity.lengthSq()<.0004)velocity.set(0,0);
+    x=velocity.x;z=velocity.y;
+    stride=(x||z)?stride+dt:0;
+    const old=feet(q),speed=3.1+2.36*clamp((stride-.32)*1.48,0,1);
     if(x||z){
       facing=Math.atan2(x,z);
       roll(q,x*dt*speed,z*dt*speed);
@@ -152,13 +191,22 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
       step+=moved;
       if(step>7){step=0;input.onStep();}
     }
-    walk=damp(walk,(x||z)?Math.min(1,moved/(speed*dt)):0,14,dt);
+    walk=damp(walk,(x||z)?Math.min(1,moved/(5.46*dt)):0,14,dt);
     if(input.jump&&air===0)vy=5;
     input.jump=false;vy-=dt*13;air=Math.max(0,air+vy*dt);if(!air)vy=0;
-    hero.animate(t,dt,walk,facing,air);
+    hero.animate(t,dt,walk,facing,air,input.outfit);
     wander(t,pos);
     const site=nearest(pos,sites),shop=nearest(pos,shops);
-    const near=shop.distance<4.28&&shop.distance<site.distance?shop.id+5:site.id;
+    const venue=nearest(pos,destinations);
+    const near=venue.distance<(venue.id===0?5.42:6.65)&&venue.distance<Math.min(shop.distance+1.55,site.distance+1.3)?venues[venue.id].id:shop.distance<4.28&&shop.distance<site.distance?shop.id+5:site.id;
+    drawRadar(ms);
+    if(input.compass){
+      const target=destinations[input.target-15]??sites[0];
+      local.copy(target).applyQuaternion(q);
+      const distance=R*Math.acos(clamp(local.y,-1,1));
+      input.compass.style.setProperty('--bearing',Math.atan2(local.x,-local.z)+'rad');
+      input.compass.dataset.meters=String(Math.round(distance));
+    }
     if(near!==around){around=near;input.near(near);}
     ring.visible=!!dest;
     if(dest){
@@ -168,7 +216,7 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
     zoom=flight.still?Number(input.overview):damp(zoom,Number(input.overview),6,dt);
     globe.quaternion.copy(q).slerp(mapRotation,zoom);
     const angle=.265+pitch;
-    const dist=mobile?4.06:3.99;
+    const dist=(mobile?4.06:3.99)+(flight.still?0:.32*walk);
     const shift=mobile?.29:.79;
     const far=Math.max(48,42/camera.aspect);
     camera.position.set(shift*(1-zoom),lerp(R+1.47+sin(angle)*dist,far,zoom),lerp(dist*cos(angle),.01,zoom));
@@ -182,6 +230,7 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
     birds.position.x=sin(t*.18)*8;birds.position.y=R-1.4+sin(t*.4)*.5;birds.visible=zoom<.1;
     birds.children.forEach((b,i)=>b.rotation.z=(i%2?1:-1)*(1.19+sin(t*5+Math.floor(i/2))*.4));
     hero.root.visible=zoom<.8;
+    renderer.info.autoReset=false;renderer.info.reset();
     fx.draw(scene,camera,t,pan*.21);
     if(flight.game){game??=festivalLights();game.draw(renderer,flight.game,w,h,t,dt,flight.still);}
     if(!frames&&!measure)ready(true);
@@ -189,9 +238,9 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
     if(!measure)measure=ms;
     if(ms-measure>1300){
       const fps=Math.round(1000*frames/(ms-measure));
-      if(report)report.textContent=w+'×'+h+' • '+fps+' fps • '+ratio.toFixed(2)+' DPR';
-      if(fps<31&&frames>4)cap=Math.max(.8,ratio*.84);
-      else if(fps>54)cap=Math.min(1.65,cap+.06);
+      if(report)report.textContent=w+'×'+h+' • '+fps+' fps • '+ratio.toFixed(2)+' DPR • '+renderer.info.render.calls+' calls • '+renderer.info.render.triangles+' △';
+      if(!idle&&input.quality==="auto"&&fps<28&&frames>4)cap=Math.max(.8,ratio*.84);
+      else if(!idle&&fps>54)cap=Math.min(1.65,cap+.06);
       frames=0;measure=ms;
     }
   }
@@ -201,7 +250,8 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
     window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',clear);
     canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',tap);
     canvas.removeEventListener('pointercancel',cancel);canvas.removeEventListener('webglcontextlost',lost);canvas.removeEventListener('webglcontextrestored',restore);
-    for(const world of game?[scene,game.scene]:[scene])world.traverse(o=>{
+    for(const world of [scene,room?.scene,game?.scene])world?.traverse(o=>{
+      if(o instanceof T.InstancedMesh)o.dispose();
       if(o instanceof T.Mesh){o.geometry.dispose();o.material.map?.dispose();o.material.dispose();}
     });
     sun.shadow.dispose();fx.dispose();renderer.dispose();

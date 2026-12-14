@@ -47,7 +47,7 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globIgnores: ['world/{dusk,jiangnan,journey,temple}.webp'],
-          globPatterns: ['strokes/ARPHICPL.TXT','voice/starter-*.pack','voice/CREDITS.txt','**/*.{js,css,html,ico,png,svg,webp,woff,woff2,json}'],
+          globPatterns: ['strokes/ARPHICPL.TXT','voice/starter-*.pack','voice/dialog.pack','voice/CREDITS.txt','**/*.{js,css,html,ico,png,svg,webp,woff,woff2,json}'],
           runtimeCaching: [
             {
               urlPattern: /\/voice\/words-[a-f0-9]+\.pack$/i,

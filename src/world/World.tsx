@@ -1,4 +1,5 @@
-import React, {useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {getLocalDateString} from '../services/storage';
+import React, {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Layers,RefreshCw,ArrowRight,ArrowUp, BookOpen, Box, Check, ChevronRight, Gamepad2, Globe2, Menu, Music2, Play, Settings, Volume2, X, Zap,User,ChartNoAxesColumn} from 'lucide-react';
 import {GamesSection, type ActiveGameId} from '../components/games/GamesSection';
 import type {AppSettings, DailyStats, HskLevel, VocabWord} from '../types/vocab';
@@ -8,10 +9,17 @@ import type {Controls} from './planet';
 import {places,stalls,placeAtHash} from './places';
 import {meaning} from './rounds';
 import {Chimes} from './chimes';
-import type {Flight} from './scene';
+import {venues,venueById,region,walkDeck,type Flight,type Venue,type Quality} from './city';
+import {VisitPanel} from './VisitPanel';
+import {usePassport} from './passport';
+import type {WordProgress} from '../types/vocab';
+import './visit.css';
 
 interface Props {
   hidden:boolean;
+  owner:string;
+  progress:Record<string,WordProgress>;
+  onMission:(results:{wordId:string;hadMistake:boolean;attempts:number;usedHint:boolean}[])=>void;
   busy:boolean;
   guest:boolean;
   login?:string;
@@ -66,7 +74,7 @@ export function World(p:Props){
   const l=(ru:string,en:string)=>lang===0?ru:en;
   const [index,choose]=useState(placeAtHash);
   const [near,update]=useState(index);
-  const [panel,setPanel]=useState<'games'|'progress'|'levels'|null>(null);
+  const [panel,setPanel]=useState<'games'|'progress'|'levels'|'bag'|null>(null);
   const [ready,setReady]=useState(false);
   const [fallback,setFallback]=useState(new URLSearchParams(location.search).has('still'));
   const [overview,showMap]=useState(false),[menu,open]=useState(false);
@@ -74,25 +82,33 @@ export function World(p:Props){
   const [step,nextStep]=useState(0);
   const canvas=useRef<HTMLCanvasElement>(null),stats=useRef<HTMLOutputElement>(null);
   const [visible,setVisible]=useState(!document.hidden);
-  const flight=useRef<Flight>({progress:index,pause:false,inspect:false,still:false,onSelect:()=>{}});
-  const input=useRef<Controls>({stick:[0,0],teleport:null,overview:false,jump:false,onStep:()=>nextStep(n=>n+1),near:()=>{},enter:()=>{}});
+  const flight=useRef<Flight>({progress:index,pause:false,still:false});
+  const [visit,enter]=useState<Venue|null>(null);
+  const {book,patch,win,buy,failed}=usePassport(p.owner);
+  const target=venueById(book.target)??venues[0];
+  const input=useRef<Controls>({quality:book.quality,target:target.id,compass:null,outfit:book.outfit,stick:[0,0],teleport:null,overview:false,jump:false,onStep:()=>nextStep(n=>n+1),near:()=>{},enter:()=>{}});
   const {activeHskLevels:levels,dailyNewLimit:goal}=p.settings;
   const done=p.daily.newWordsToday;
-  const word=p.words[step%p.words.length];
+  input.current.quality=book.quality;input.current.target=target.id;input.current.outfit=book.outfit;
+  const deck=useMemo(()=>walkDeck(p.words,p.progress,near,Date.now()),[p.words,p.progress,near,p.due]);
+  const word=deck[step%deck.length];
   const gameAt=(id:number)=>challenges[stalls[Math.floor((id-5)/2)][(id-5)%2]];
   const go=(id:number)=>{
     open(false);showMap(false);
+    const venue=venueById(id);
+    if(venue){patch({introduced:true,target:id});enter(venue);return;}
     if(id>=5)p.onGame(gameAt(id).id);
     else if(id===4)setPanel('games');
     else p.onTravel(id);
   };
   const fly=(i:number)=>{
-    input.current.teleport=i;update(i);choose(i);showMap(false);open(false);
+    if(i>=15)patch({target:i,introduced:true});
+    input.current.teleport=i;update(i);choose(region(i));showMap(false);open(false);
   };
   const blocked=!!panel||p.hidden||p.busy||menu;
   flight.current.pause=blocked;
   input.current.overview=overview;
-  input.current.near=id=>{update(id);choose(id<5?id:Math.floor((id-5)/2));};
+  input.current.near=id=>{update(id);choose(region(id));nextStep(0);};
   input.current.enter=go;
   useEffect(()=>{
     const media=matchMedia('(prefers-reduced-motion: reduce)');
@@ -120,17 +136,25 @@ export function World(p:Props){
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
       if(playing||p.busy||p.hidden||panel)return;
-      if(e.key==='Escape'){open(false);showMap(false);}
+      if(e.key==='Escape'){open(false);showMap(false);enter(null);return;}
+      if(visit)return;
       if(e.key==='Enter'&&!(e.target instanceof HTMLButtonElement)&&!menu)go(near);
     };
     window.addEventListener('keydown',key);return ()=>window.removeEventListener('keydown',key);
   });
-  const labels={games:l('Игры','Games'),progress:l('Прогресс','Progress'),levels:l('Уровни HSK','HSK levels')};
+  const labels={bag:l('Рюкзак','Backpack'),games:l('Игры','Games'),progress:l('Прогресс','Progress'),levels:l('Уровни HSK','HSK levels')};
   const today=l('Новых слов сегодня','New words today');
   const toggle=()=>{open(false);showMap(!overview);};
   return <div className={'sky-world planet'+(p.hidden?' away':'')+(ready?' live':'')} data-playing={playing} inert={p.hidden||p.busy}>
     <canvas className="planet-surface" ref={canvas} aria-label={l('Город. Ходьба стрелками, поворот мышью или Q и E, прыжок пробелом','City. Arrow keys to walk, mouse or Q and E to turn, space to jump')}/>
-    {!playing&&<>
+    {visit&&<VisitPanel key={visit.key} venue={visit} lang={lang} flight={flight.current} speak={p.speak} plant={book.plant} fallback={fallback}
+      close={()=>enter(null)} next={()=>{enter(null);if(fallback)go(target.id);else fly(target.id);}}
+      complete={results=>{
+        const due=results.filter(({wordId})=>!p.progress[wordId]||+p.progress[wordId].card.due<=Date.now());
+        if(due.length)p.onMission(due);
+        return win(visit.id);
+      }}/>}
+    {!playing&&!visit&&<>
       <div className="paper-top">
         <button className="paper-word" onClick={()=>word&&p.speak(word.simplified)} title={l('Произношение','Pronunciation')}>
           <strong lang="zh-Hans">{word?.simplified}</strong>
@@ -140,6 +164,18 @@ export function World(p:Props){
       </div>
       <button className="paper-menu" aria-label={l('Меню','Menu')} onClick={()=>open(!menu)}>{menu?<X/>:<Menu/>}</button>
       {!menu&&!overview&&!fallback&&ready&&<>
+        <button className="city-target" ref={el=>{input.current.compass=el;}} onClick={()=>near===target.id?go(target.id):fly(target.id)}>
+          <ArrowUp/>{target.name[lang]}
+        </button>
+        {!book.introduced&&<article className="intro-note">
+          <button aria-label={l('Закрыть','Close')} onClick={()=>patch({introduced:true})}><X/></button>
+          <b>{l('Линь Юэ ждёт в чайной','Lin Yue is waiting at the tea house')}</b>
+          <p>{l('Левым пальцем идите, правым вращайте камеру. Найдите вывеску 云茶馆.','Move with your left thumb and look with your right. Find 云茶馆.')}</p>
+          <button onClick={()=>fly(15)}>{l('К чайной','Find tea house')} →</button>
+        </article>}
+        {book.introduced&&<button className="city-radar" aria-label={l('Открыть карту','Open map')} onClick={toggle}>
+          <canvas width="128" height="128" ref={el=>{input.current.radar=el;}}/><ArrowUp/>
+        </button>}
         <WalkPad state={input.current} ru={!lang}/>
         <nav className="paper-tools">
           <button onClick={toggle} title={l('Планета','Planet')}><Globe2/></button>
@@ -148,15 +184,17 @@ export function World(p:Props){
         </nav>
       </>}
       {!menu&&!overview&&!fallback&&<button className="paper-go" onClick={()=>go(near)}>
-        <Play fill="currentColor"/>{near>=5?gameAt(near).title[lang]:places[near].action[lang]}
+        <Play fill="currentColor"/>{venueById(near)?.name[lang]??(near>=5?gameAt(near).title[lang]:places[near].action[lang])}
       </button>}
       {(overview||fallback)&&!menu&&<div className="paper-map">
         {!fallback&&<button onClick={toggle}><X/>{l('На улицу','Street')}</button>}
+        {venues.map(v=><button key={v.key} onClick={()=>fallback?go(v.id):fly(v.id)}><b>{v.hanzi}</b>{v.name[lang]}{book.collected[v.id]===getLocalDateString()?' ✓':''}</button>)}
         {places.map((pl,i)=><button key={pl.id} onClick={()=>fallback?go(i):fly(i)}><b>{pl.hanzi}</b>{pl.short[lang]}</button>)}
       </div>}
       {menu&&<div className="paper-sheet">
         <strong>十个词 · ShiGeCi</strong>
         <small>{today} · {done} / {goal}</small>
+        <button onClick={()=>{open(false);setPanel('bag');}}><Box/>{labels.bag} · {book.coins} 🪙</button>
         <button onClick={()=>go(0)}><Play/>{places[0].action[lang]}</button>
         <button onClick={()=>{open(false);p.onQuickTest();}}><Zap/>{l('Быстрый тест','Quick quiz')}</button>
         <button onClick={toggle}><Globe2/>{l('Карта планеты','Planet map')}</button>
@@ -167,12 +205,23 @@ export function World(p:Props){
         <button onClick={()=>setSound(!sound)} aria-pressed={sound}><Music2/>{l('Музыка','Music')} {sound?'✓':'–'}</button>
         <button onClick={()=>{open(false);p.onSettings();}}><Settings/>{l('Настройки','Settings')}</button>
         <button onClick={()=>{open(false);p.onAccount();}}><User/>{p.login||l('Личный кабинет','Account')}</button>
+        <div className="quality-buttons">{(['eco','auto','high'] as Quality[]).map((q,i)=><button key={q} aria-pressed={book.quality===q} onClick={()=>patch({quality:q})}>{(lang?['Eco','Auto','High']:['Эконом','Авто','Высоко'])[i]}</button>)}</div>
         <small>{l('Стрелки — идти · Q / E — повернуть · Пробел — прыгнуть. На телефоне ведите левым пальцем, правым вращайте камеру.','Arrows to walk · Q / E to turn · Space to jump. Move with your left thumb, look with your right.')}</small>
       </div>}
     </>}
     {new URLSearchParams(location.search).has('stats')&&<output className="sky-stats" ref={stats}>{fallback?'2D':'…'}</output>}
     {panel && !p.busy && !p.hidden && <Dialog label={labels[panel]} large={panel==='games'} onClose={()=>setPanel(null)}>
-      {panel==='games'?<GamesSection language={p.settings.language} onStartGame={p.onGame} onLanterns={()=>{setPanel(null);play(true);}}/>:<>
+      {panel==='bag'?<div className="city-bag">
+        <h2>{book.coins} 🪙</h2>
+        <p>{l('Первое задание в каждом месте за день приносит 10 монет.','Earn 10 coins on your first visit challenge per place each day.')}</p>
+        {(lang?['Vermilion','Jade','Amethyst','Bamboo pot']:['Киноварь','Нефрит','Аметист','Бамбук в горшке']).map((name,i)=>{
+          const owned=i===3?book.plant:book.unlocked.includes(i);
+          return <button key={name} className="jade-option" disabled={(!owned&&book.coins<10)||(i===3&&owned)} onClick={()=>buy(i)}>
+            <i style={{background:['#df4d38','#38acab','#9655bc','#71a854'][i]}}/>{name} {owned?(i===book.outfit||i===3?'✓':l('Надеть','Wear')):'10 🪙'}
+          </button>;
+        })}
+        <small>{failed?l('Не удалось сохранить','Save failed'):l('Рюкзак хранится на этом устройстве. Бамбук появится на прилавках.','Stored on this device. Bamboo appears on counters.')}</small>
+      </div>:panel==='games'?<GamesSection language={p.settings.language} onStartGame={p.onGame} onLanterns={()=>{setPanel(null);play(true);}}/>:<>
         <div className="sky-chapter"><i/>ShiGeCi<i/></div>
         <h2>{labels[panel]}</h2>
         {panel==='progress'?<>

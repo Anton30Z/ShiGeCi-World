@@ -3,7 +3,7 @@ import {ArrowLeft,Check,RotateCcw,Trophy,Volume2,X} from 'lucide-react';
 import {ArcadeEffects} from '../components/games/Arcade';
 import type {VocabWord, LanguageCode} from '../types/vocab';
 import {makeRounds,meaning} from './rounds';
-import type {Flight} from './scene';
+import type {Flight} from './city';
 
 const record='shigeci_lantern_best_v1';
 interface QuestProps{

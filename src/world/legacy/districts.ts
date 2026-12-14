@@ -1,7 +1,7 @@
 import * as T from 'three';
-import {Model, type Point} from './mesh';
+import {Model, type Point} from '../mesh';
 import {archive,bell,garden,lantern,pavilion,roof,tree} from './landmarks';
-import {places} from './places';
+import {places} from '../places';
 
 export const span=18;
 
