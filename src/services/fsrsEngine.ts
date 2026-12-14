@@ -141,7 +141,8 @@ export function gradeFromQuizOutcome(outcome: {
   attempts: number;
   usedHint: boolean;
 }): Grade {
-  if (outcome.hadMistake || outcome.attempts > 1) {
+  // Multiple successful exercises for one word are not retries.
+  if (outcome.hadMistake) {
     return Rating.Again;
   }
   if (outcome.usedHint) {

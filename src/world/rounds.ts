@@ -2,8 +2,10 @@ import type {VocabWord,LanguageCode} from '../types/vocab';
 
 export function meaning(word:VocabWord,lang:LanguageCode){
   const full=(lang==='ru' && word.meaningsRu?.[0] || word.meanings[0] || '').trim();
-  const short=full.split(/[;,，]/)[0].replace(/\s*\([^()]*\)\s*$/,'').trim();
-  return full.length>23 && short.length>1 ? short : full;
+  const head=full.replace(/\([^()]*\)/g,'').split(/[;,，]/)[0].trim();
+  if(full.length>23&&head.length>1)return head;
+  if(!head&&full.startsWith('('))return full.slice(1).split(/[,，;)]/)[0].trim();
+  return full;
 }
 function shuffle<T>(values:T[]){
   const a=values.slice();

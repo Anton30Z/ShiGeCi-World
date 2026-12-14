@@ -399,7 +399,28 @@ interface Catalog {
 let catalog: Promise<Catalog> | undefined;
 const packs = new Map<string,Promise<ArrayBuffer>>();
 const sources = new Set<AudioBufferSourceNode>();
+let stopSlow:(()=>void)|undefined;
+function slowClip(bytes:ArrayBuffer,rate:number){
+  return new Promise<void>((resolve,reject)=>{
+    const path=URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}));
+    const audio=new Audio(path);
+    audio.preservesPitch=true;
+    audio.playbackRate=rate;
+    const finish=(error?:unknown)=>{
+      audio.pause();
+      audio.onended=audio.onerror=null;
+      URL.revokeObjectURL(path);
+      if(stopSlow===cancel)stopSlow=undefined;
+      if(error)reject(error);else resolve();
+    };
+    const cancel=()=>finish();
+    stopSlow=cancel;
+    audio.onended=cancel;audio.onerror=finish;
+    void audio.play().catch(finish);
+  });
+}
 function stopClips() {
+  stopSlow?.();
   for(const source of sources) source.stop();
   sources.clear();
 }
@@ -419,7 +440,7 @@ async function recorded(word:string,rate:number):Promise<TtsSpeakResult> {
     const data=await catalog!;
     const keys=Object.hasOwn(data.clips,word)?[word]:data.phrases[word];
     if(!Array.isArray(keys)||!keys.length)return {ok:false,reason:'no-zh-voice'};
-    const buffers=await Promise.all(keys.map(async key=>{
+    const bytes=await Promise.all(keys.map(async key=>{
       const [index,start,size]=data.clips[key];
       const name=data.packs[index];
       let pack=packs.get(name);
@@ -428,12 +449,20 @@ async function recorded(word:string,rate:number):Promise<TtsSpeakResult> {
         pack=asset(name).then(r=>r.arrayBuffer()).catch(err=>{packs.delete(name);throw err;});
         packs.set(name,pack);
       }
-      return ctx.decodeAudioData((await pack).slice(start,start+size));
+      return (await pack).slice(start,start+size);
     }));
+    if(seq!==activePlaybackSeq)return {ok:true};
+    if(rate!==1){
+      for(const clip of bytes){
+        if(seq!==activePlaybackSeq)break;
+        await slowClip(clip,rate);
+      }
+      return {ok:true};
+    }
+    const buffers=await Promise.all(bytes.map(clip=>ctx.decodeAudioData(clip)));
     if(seq!==activePlaybackSeq)return {ok:true};
     if(ctx.state!=='running')return {ok:false,reason:'error'};
     let time=ctx.currentTime+.01;
-    // Keep natural Mandarin pitch. Only space out syllables in slow mode.
     await Promise.all(buffers.map(buffer=>new Promise<void>(finish=>{
       const source=ctx.createBufferSource();
       source.buffer=buffer;
@@ -447,7 +476,7 @@ async function recorded(word:string,rate:number):Promise<TtsSpeakResult> {
       const offset=Math.max(0,a/buffer.sampleRate-.04);
       const duration=Math.min(buffer.duration,b/buffer.sampleRate+.06)-offset;
       source.start(time,offset,duration);
-      time+=duration+(rate<.9?.11:0);
+      time+=duration;
     })));
     return {ok:true};
   }catch{

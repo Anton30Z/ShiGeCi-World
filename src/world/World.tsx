@@ -13,6 +13,7 @@ import type {Flight} from './scene';
 interface Props {
   hidden:boolean;
   busy:boolean;
+  guest:boolean;
   login?:string;
   settings:AppSettings;
   daily:DailyStats;
@@ -179,7 +180,8 @@ export function World(p:Props){
           <button className="jade-option" onClick={()=>setPanel('levels')}><Layers/>{labels.levels}<ChevronRight/></button>
           <button className="jade-option" onClick={()=>{setPanel(null);p.onLab();}}><Box/>{l('3D-лаборатория','3D Lab')}<ChevronRight/></button>
         </>:<>
-          <div className="sky-levels">{([1,2,3,4,5,6] as const).map(level=><button key={level} aria-pressed={levels.includes(level)} disabled={levels.length===1 && levels.includes(level)} onClick={()=>p.onLevel(level)}>
+          {p.guest&&<button className="jade-option" onClick={()=>{setPanel(null);p.onAccount();}}>{l("Гостю доступны 30 слов HSK 1. Войти","30 HSK 1 words for guests. Sign in")}<ChevronRight/></button>}
+          <div className="sky-levels">{([1,2,3,4,5,6] as const).map(level=><button key={level} aria-pressed={levels.includes(level)} disabled={p.guest||levels.length===1 && levels.includes(level)} onClick={()=>p.onLevel(level)}>
             HSK {level} {levels.includes(level)&&<Check/>}
           </button>)}</div>
           <button className="jade-option" onClick={p.onRefresh}><RefreshCw/>{l('Обновить словарь','Refresh dictionary')} · {p.count}</button>

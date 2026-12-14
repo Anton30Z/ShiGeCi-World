@@ -34,6 +34,7 @@ import {
   type StudyQueueItem,
 } from './services/fsrsEngine';
 import { loadHskLevels } from './services/hskLoader';
+import {LearningSync,type Learning} from './services/learningSync';
 import { api, type AccountState } from './services/socialAccess';
 import {
   createBackupPayload,
@@ -155,8 +156,12 @@ export default function App() {
   const fetchSeqRef = useRef(0);
   const accountIdRef = useRef<string | null>(null);
   const firstRefresh = useRef(true);
-  const serverSyncReadyRef = useRef(false);
-  const serverSaveChainRef = useRef<Promise<unknown>>(Promise.resolve());
+  const sync=useRef<LearningSync|null>(null);
+  const [syncStatus,reportSync]=useState('');
+  const requestNo=useRef(0);
+  const applyLearning=useCallback((data:Learning)=>{
+    setProgressMap(data.progress);setDailyStats(data.dailyStats);setCustomWords(data.customWords);
+  },[]);
 
   const t = useMemo(() => getTranslations(settings.language), [settings.language]);
 
@@ -187,37 +192,28 @@ export default function App() {
   }, []);
 
   const refreshAccount = useCallback(async () => {
+    const seq=++requestNo.current;
     try {
       const next = await api<AccountState>('/me');
+      if(seq!==requestNo.current)return;
       const userId = next.user?.id ?? null;
       const ownerKey = 'world_learning_owner';
       const previous = firstRefresh.current ? localStorage.getItem(ownerKey) : accountIdRef.current;
       if (userId !== accountIdRef.current || userId !== previous) {
-        serverSyncReadyRef.current = false;
+        if(sync.current)sync.current.active=false;
+        sync.current=null;reportSync('');
         if (userId !== previous) {
           setSessionQueue(null);
           setQuizWords(null);
         }
         if (next.user) {
-          const remote = await api<{ progress: Record<string, WordProgress>; dailyStats: DailyStats; customWords: VocabWord[] } | null>('/learning');
-          if (remote) {
-            const hydrated: Record<string, WordProgress> = {};
-            for (const [key, item] of Object.entries(remote.progress)) {
-              if (item?.card) hydrated[key] = { ...item, card: hydrateCardDates(item.card) };
-            }
-            setProgressMap(hydrated);
-            setDailyStats(currentStats(remote.dailyStats));
-            setCustomWords(Array.isArray(remote.customWords) ? remote.customWords : []);
-          } else if (!localStorage.getItem('shigeci_migrated_account_v1')) {
-            await api('/learning/import', 'POST', { progress: loadProgress(), dailyStats: loadDailyStats(), customWords: loadCustomWords() });
-            localStorage.setItem('shigeci_migrated_account_v1', next.user.id);
-          } else {
-            setProgressMap({});
-            setDailyStats({ ...DEFAULT_DAILY_STATS, date: getLocalDateString() });
-            setCustomWords([]);
-          }
-          if (!localStorage.getItem('shigeci_migrated_account_v1')) localStorage.setItem('shigeci_migrated_account_v1', next.user.id);
-          serverSyncReadyRef.current = true;
+          const channel=new LearningSync(next.user.id,reportSync);
+          const data=await channel.start({progress:loadProgress(), dailyStats:loadDailyStats(), customWords:loadCustomWords()},
+            !previous&&!localStorage.getItem('shigeci_migrated_account_v1'));
+          if(!data||seq!==requestNo.current)return;
+          sync.current=channel;
+          applyLearning(data);
+          localStorage.setItem('shigeci_migrated_account_v1',next.user.id);
           localStorage.setItem(ownerKey, next.user.id);
         } else {
           localStorage.removeItem(ownerKey);
@@ -227,13 +223,23 @@ export default function App() {
         }
         accountIdRef.current = userId;
       }
+      if(sync.current?.owner===userId)void sync.current?.retry();
       firstRefresh.current = false;
       setAccount(next);
       setAccountError('');
     } catch (error) {
+      if(seq!==requestNo.current)return;
+      if(firstRefresh.current&&!sync.current){
+        const owner=localStorage.getItem('world_learning_owner');
+        if(owner){
+          const channel=new LearningSync(owner,reportSync);
+          applyLearning(channel.resumeLocal({progress:loadProgress(),dailyStats:loadDailyStats(),customWords:loadCustomWords()}));
+          sync.current=channel;
+        }
+      }
       setAccountError(error instanceof Error ? error.message : 'Сервер недоступен');
     }
-  }, []);
+  }, [applyLearning]);
 
   useEffect(() => { void refreshAccount(); }, [refreshAccount]);
   useEffect(() => {
@@ -244,13 +250,13 @@ export default function App() {
   }, [refreshAccount]);
 
   useEffect(() => {
-    if (!serverSyncReadyRef.current || !account?.user) return;
-    const userId = account.user.id;
-    const payload = { progress: progressMap, dailyStats, customWords };
-    serverSaveChainRef.current = serverSaveChainRef.current.then(async () => {
-      if (accountIdRef.current === userId) await api('/learning', 'PUT', payload);
-    }).catch(() => setAccountError('Не удалось сохранить прогресс на сервере'));
-  }, [progressMap, dailyStats, customWords, account?.user?.id]);
+    if(firstRefresh.current||sync.current?.owner===account?.user?.id)sync.current?.stage({progress:progressMap,dailyStats,customWords});
+  }, [progressMap,dailyStats,customWords,account?.user?.id]);
+  useEffect(()=>{
+    const online=()=>void refreshAccount();
+    window.addEventListener('online',online);
+    return ()=>window.removeEventListener('online',online);
+  },[refreshAccount]);
 
   useEffect(() => {
     if (!toast) return;
@@ -301,10 +307,11 @@ export default function App() {
     }
   }, []);
 
-  const levelsKey = settings.activeHskLevels.join(',');
+  const effectiveLevels:HskLevel[]=account?.user?settings.activeHskLevels:[1];
+  const levelsKey = effectiveLevels.join(',');
 
   useEffect(() => {
-    fetchLevels(settings.activeHskLevels, false);
+    fetchLevels(effectiveLevels, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [levelsKey, fetchLevels]);
 
@@ -313,6 +320,10 @@ export default function App() {
   }, []);
 
   const handleToggleLevel = useCallback((level: HskLevel) => {
+    if(!account?.user){
+      showToast(settings.language==='ru'?'Гостю доступны 30 слов HSK 1. Для смены уровня войдите в аккаунт.':'Guests can study 30 HSK 1 words. Sign in to change levels.','info');
+      return;
+    }
     setSettings((prev) => {
       const exists = prev.activeHskLevels.includes(level);
       const nextLevels = exists
@@ -320,7 +331,7 @@ export default function App() {
         : [...prev.activeHskLevels, level].sort((a, b) => a - b);
       return { ...prev, activeHskLevels: nextLevels };
     });
-  }, []);
+  }, [account?.user,settings.language,showToast]);
 
   const handleSpeak = useCallback(
     async (text: string, rate?: number, overrideVoiceURI?: string) => {
@@ -370,20 +381,31 @@ export default function App() {
   );
 
   // Derived metrics
+  const [minute,setMinute]=useState(()=>Math.floor(Date.now()/60000));
+  useEffect(()=>{
+    const tick=()=>{
+      setMinute(Math.floor(Date.now()/60000));
+      setDailyStats(prev=>prev.date===getLocalDateString()?prev:currentStats(prev));
+    };
+    const timer=setInterval(tick,30000);
+    window.addEventListener('focus',tick);
+    return ()=>{clearInterval(timer);window.removeEventListener('focus',tick);};
+  },[]);
   const { dueCount, masteredCount, totalLearnedCount } = useMemo(() => {
     const now = new Date();
     let due = 0;
     let mastered = 0;
     let learned = 0;
 
+    const activeIds=new Set([...levelWords,...customWords].map(w=>w.id));
     for (const prog of Object.values(progressMap)) {
       const status = getWordLearningStatus(prog);
       if (status !== 'new') learned++;
       if (status === 'mastered') mastered++;
-      if (isCardDue(prog, now)) due++;
+      if (isCardDue(prog, now) && activeIds.has(prog.wordId)) due++;
     }
     return { dueCount: due, masteredCount: mastered, totalLearnedCount: learned };
-  }, [progressMap]);
+  }, [progressMap,levelWords,customWords,minute]);
 
   const startStudyQueue = useCallback((queue: StudyQueueItem[]) => {
     try {
@@ -420,11 +442,15 @@ export default function App() {
 
   const visibleWords = useMemo(() => {
     if (account?.access?.full) return levelWords;
+    if(!account?.user){
+      const ids=new Set(STARTER_HSK1_WORDS.slice(0,30).map(w=>w.id));
+      return levelWords.filter(w=>ids.has(w.id));
+    }
     const loadedIds = new Set(levelWords.map((word) => word.id));
     const starterIds = [...new Set([...STARTER_HSK1_WORDS.filter((word) => loadedIds.has(word.id)), ...levelWords].map((word) => word.id))].slice(0, 30);
     const visible = new Set([...starterIds, ...(account?.unlockedIds || []), ...Object.keys(progressMap)]);
     return levelWords.filter((word) => visible.has(word.id));
-  }, [account?.access?.full, account?.unlockedIds, levelWords, progressMap]);
+  }, [account?.user?.id, account?.access?.full, account?.unlockedIds, levelWords, progressMap]);
 
   const handleStartSession = async (extraNew: boolean = false) => {
     const queue = buildDailySessionQueue(
@@ -577,13 +603,13 @@ export default function App() {
   );
 
   const handleRateCard = useCallback(
-    (wordId: string, grade: Grade, isNew: boolean) => {
+    (wordId: string, grade: Grade, isNew: boolean, original: WordProgress|null, correction:boolean) => {
       const now = new Date();
       const today = getLocalDateString(now);
       const yesterday = getYesterdayDateString(now);
 
       setProgressMap((prev) => {
-        const currentCard = getOrCreateCard(prev, wordId);
+        const currentCard = original?.card ?? getOrCreateCard({},wordId);
         const scheduled = applyGrade(currentCard, grade, now);
         return {
           ...prev,
@@ -594,6 +620,7 @@ export default function App() {
           },
         };
       });
+      if(correction)return;
 
       setDailyStats((prev) => {
         const base =
@@ -732,7 +759,7 @@ export default function App() {
   return (
     <div className={home ? 'world-home' : 'learning-space relative min-h-dvh pb-12'}>
       <World hidden={!home} busy={!!activeGame || showCardLab || (showAccount && !!account)}
-        login={account?.user?.login} settings={settings} daily={dailyStats} due={dueCount} words={visibleWords}
+        login={account?.user?.login} settings={{...settings,activeHskLevels:effectiveLevels}} daily={dailyStats} due={dueCount} words={visibleWords}
         learned={totalLearnedCount} mastered={masteredCount} count={visibleWords.length} error={levelLoadError}
         onTravel={i => {
           if (i === 0) void handleStartSession(!dueCount && dailyStats.newWordsToday >= settings.dailyNewLimit);
@@ -740,7 +767,7 @@ export default function App() {
           if (i === 2) handleOpenTonesTrainer();
           if (i === 3) setActiveTab('topics');
         }}
-        onLevel={handleToggleLevel} onRefresh={() => fetchLevels(settings.activeHskLevels, true)}
+        guest={!account?.user} onLevel={handleToggleLevel} onRefresh={() => fetchLevels(effectiveLevels, true)}
         onLab={() => setShowCardLab(true)} onQuickTest={handleStartQuickQuiz} onGame={setActiveGame}
         onDictionary={() => setActiveTab('vocabulary')} onSettings={() => setActiveTab('settings')}
         onAccount={() => setShowAccount(true)} speak={handleSpeak}/>
@@ -886,6 +913,12 @@ export default function App() {
       {saveFailed && <div role="alert" className="fixed top-2 inset-x-2 z-[90] mx-auto max-w-lg rounded-xl bg-amber-100 p-3 text-amber-950">
         {settings.language === 'ru' ? 'Прогресс не сохранён на устройстве. Скачайте копию до закрытия вкладки.' : 'Progress could not be saved. Download a backup before closing this tab.'}
         <button className="ml-2 underline" onClick={handleExportBackup}>{settings.language === 'ru' ? 'Скачать копию' : 'Download backup'}</button>
+      </div>}
+      {syncStatus&&<div role="alert" className="fixed bottom-1 inset-x-2 z-[95] mx-auto max-w-lg rounded-xl bg-amber-100 p-3 text-sm text-amber-950">
+        {syncStatus==='conflict'?<>Есть другая версия прогресса. При объединении сохранятся последние оценки и оба набора слов.
+          <button className="mx-2 underline" onClick={async()=>{try{const data=await sync.current?.merge();if(data)applyLearning(data);}catch{showToast('Нет связи с сервером','warning');}}}>Объединить</button></>
+          :<>{syncStatus} <button className="underline" onClick={()=>void sync.current?.retry()}>Повторить</button></>}
+        <button className="ml-2 underline" onClick={handleExportBackup}>Скачать копию</button>
       </div>}
       {accountError && (showAccount || account?.user) && <div role="alert" className="fixed top-2 inset-x-2 z-[89] mx-auto max-w-lg rounded-xl bg-amber-100 p-3 text-sm text-amber-950">
         Сервер аккаунтов недоступен: {accountError}. <button className="underline" onClick={() => void refreshAccount()}>Повторить</button>

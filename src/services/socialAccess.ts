@@ -38,7 +38,10 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  const result = await response.json();
+  const result = await response.json().catch(()=>{throw new Error("Нет ответа от сервера. Проверьте подключение.");});
+  if(response.status===409 && result.conflict)throw new RevisionConflict(result.error);
   if (!response.ok) throw new Error(result.error || `Ошибка ${response.status}`);
   return result as T;
 }
+
+export class RevisionConflict extends Error {}

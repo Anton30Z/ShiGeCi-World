@@ -29,7 +29,11 @@ try {
   assert.deepEqual((await request('/learning', 'GET', undefined, user.cookie)).data.progress, {});
   assert.deepEqual((await request('/learning', 'GET', undefined, user.cookie)).data.customWords, []);
   const customWords = [{id:'my-word', simplified:'你好', meanings:['hello'], meaningsRu:['привет']}];
-  assert.equal((await request('/learning', 'PUT', { progress: {}, dailyStats: { newWordsToday: 0 }, customWords }, user.cookie)).status, 200);
+  const owner=(await request('/me','GET',undefined,user.cookie)).data.user.id;
+  const snapshot={owner,revision:1,progress:{},dailyStats:{newWordsToday:0},customWords};
+  assert.equal((await request('/learning','PUT',snapshot,user.cookie)).status,200);
+  assert.equal((await request('/learning','PUT',{...snapshot,customWords:[]},user.cookie)).status,409);
+  assert.equal((await request('/learning','PUT',{...snapshot,revision:2,owner:'another'},user.cookie)).status,409);
   assert.deepEqual((await request('/learning', 'GET', undefined, user.cookie)).data.customWords, customWords);
 
   const claimed = await request('/words/claim', 'POST', { ids: Array.from({ length: 31 }, (_, i) => `test-word-${i}`) }, user.cookie);

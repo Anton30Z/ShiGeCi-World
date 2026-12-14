@@ -128,7 +128,7 @@ export async function getCachedHskList(level: HskLevel): Promise<VocabWord[] | n
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_HSK, 'readonly');
       const store = tx.objectStore(STORE_HSK);
-      const req = store.get(`hsk-v4-${level}`);
+      const req = store.get(`hsk-v5-${level}`);
       req.onsuccess = () => resolve((req.result as VocabWord[] | undefined) ?? null);
       req.onerror = () => reject(req.error);
     });
@@ -143,7 +143,7 @@ export async function setCachedHskList(level: HskLevel, words: VocabWord[]): Pro
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_HSK, 'readwrite');
       const store = tx.objectStore(STORE_HSK);
-      const req = store.put(words, `hsk-v4-${level}`);
+      const req = store.put(words, `hsk-v5-${level}`);
       req.onsuccess = () => resolve();
       req.onerror = () => reject(req.error);
     });
@@ -191,8 +191,8 @@ export async function getOfflineCacheStats(): Promise<{ cachedLevels: HskLevel[]
       req.onsuccess = () => {
         const keys = (req.result as string[]) || [];
         const levels = keys
-          .filter((k) => String(k).startsWith('hsk-v4-'))
-          .map((k) => Number(String(k).replace('hsk-v4-', '')))
+          .filter((k) => String(k).startsWith('hsk-v5-'))
+          .map((k) => Number(String(k).replace('hsk-v5-', '')))
           .filter((n): n is HskLevel => n >= 1 && n <= 6)
           .sort((a, b) => a - b);
         resolve(levels);

@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS learning_state (
   custom_words JSONB NOT NULL DEFAULT '[]'::jsonb,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE learning_state ADD COLUMN IF NOT EXISTS revision integer NOT NULL DEFAULT 1;
 CREATE TABLE IF NOT EXISTS social_config (
   platform TEXT PRIMARY KEY CHECK (platform IN ('telegram', 'instagram', 'tiktok')),
   profile_url TEXT NOT NULL DEFAULT '',

@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {hydrateCardDates} from '../services/storage';
 import type { TranslationDict } from '../i18n/translations';
 import {
   getOrCreateCard,
@@ -33,7 +34,7 @@ interface StudySessionProps {
   onTogglePinyin: () => void;
   onSpeak: (text: string, rate?: number) => void;
   onSpeakEnglish: (text: string, rate?: number) => void;
-  onRateCard: (wordId: string, grade: Grade, isNew: boolean) => void;
+  onRateCard: (wordId: string, grade: Grade, isNew: boolean, original: WordProgress | null, correction:boolean) => void;
   onStartQuiz: (words: VocabWord[]) => void;
   onExitSession: () => void;
 }
@@ -66,6 +67,13 @@ export const StudySession: React.FC<StudySessionProps> = ({
     }
     return 0;
   });
+  const [originals,setOriginals]=useState<Record<string,WordProgress|null>>(()=>{
+    try {
+      const saved=JSON.parse(sessionStorage.getItem(sessionKey)||'{}').originals||{};
+      for(const item of Object.values(saved) as (WordProgress|null)[])if(item)item.card=hydrateCardDates(item.card);
+      return saved;
+    }catch{return {};}
+  });
   const [face, setFace] = useState<FaceIndex>(0);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [rate, setRate] = useState<1 | 0.7>(settings.defaultSpeechRate === 0.7 ? 0.7 : 1);
@@ -88,12 +96,12 @@ export const StudySession: React.FC<StudySessionProps> = ({
     try {
       sessionStorage.setItem(
         sessionKey,
-        JSON.stringify({ idx: currentIndex, rated: ratedIds })
+        JSON.stringify({ idx: currentIndex, rated: ratedIds, originals })
       );
     } catch {
       // ignore
     }
-  }, [sessionKey, currentIndex, ratedIds]);
+  }, [sessionKey, currentIndex, ratedIds, originals]);
 
   const currentItem = queue[currentIndex];
   const isFinished = !currentItem;
@@ -144,14 +152,18 @@ export const StudySession: React.FC<StudySessionProps> = ({
 
   const gradePreviews = useMemo(() => {
     if (!currentItem) return [];
-    const card = getOrCreateCard(progressMap, currentItem.word.id);
+    const id=currentItem.word.id;
+    const card = Object.hasOwn(originals,id) ? (originals[id]?.card ?? getOrCreateCard({},id)) : getOrCreateCard(progressMap,id);
     return previewAllGrades(card, new Date());
-  }, [currentItem, progressMap]);
+  }, [currentItem, progressMap, originals]);
 
   const handleGrade = (grade: Grade) => {
     if (!currentItem) return;
     const isAlreadyRated = ratedIds.includes(currentItem.word.id);
-    onRateCard(currentItem.word.id, grade, currentItem.isNew && !isAlreadyRated);
+    const id=currentItem.word.id;
+    const original=Object.hasOwn(originals,id)?originals[id]:progressMap[id]??null;
+    if(!isAlreadyRated)setOriginals(prev=>({...prev,[id]:original}));
+    onRateCard(id,grade,currentItem.isNew,original,isAlreadyRated);
     if (!isAlreadyRated) {
       setRatedIds((prev) => [...prev, currentItem.word.id]);
     }

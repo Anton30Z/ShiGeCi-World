@@ -15,7 +15,7 @@ const freeLimit = 30;
 const maxSessionAge = 30 * 24 * 60 * 60 * 1000;
 
 app.disable('x-powered-by');
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '8mb' }));
 app.use((req, res, next) => {
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
     const origin = req.headers.origin;
@@ -143,11 +143,12 @@ app.get('/api/me', route(async (req, res) => {
 
 app.get('/api/learning', route(async (req, res) => {
   const user = await requireUser(req, res); if (!user) return;
-  const { rows } = await pool.query('SELECT progress, daily_stats AS "dailyStats", custom_words AS "customWords", updated_at AS "updatedAt" FROM learning_state WHERE user_id=$1', [user.id]);
+  const { rows } = await pool.query('SELECT revision, progress, daily_stats AS "dailyStats", custom_words AS "customWords", updated_at AS "updatedAt" FROM learning_state WHERE user_id=$1', [user.id]);
   res.json(rows[0] || null);
 }));
 app.post('/api/learning/import', route(async (req, res) => {
   const user = await requireUser(req, res); if (!user) return;
+  if(req.body.owner && req.body.owner!==user.id)return res.status(409).json({error:'Аккаунт изменился'});
   const { progress, dailyStats, customWords } = req.body;
   if (!progress || typeof progress !== 'object' || Array.isArray(progress) || !dailyStats || typeof dailyStats !== 'object' || Array.isArray(dailyStats) || !Array.isArray(customWords)) {
     return res.status(400).json({ error: 'Неверный формат прогресса' });
@@ -162,7 +163,7 @@ app.post('/api/learning/import', route(async (req, res) => {
     const ids = Object.keys(progress).filter((id) => id.length > 0 && id.length <= 100).slice(0, 10000);
     for (const id of ids) await client.query('INSERT INTO word_unlocks(user_id,word_id) VALUES($1,$2) ON CONFLICT DO NOTHING', [user.id, id]);
     await client.query('COMMIT');
-    res.json({ imported: ids.length });
+    res.json({ imported: ids.length, revision:1 });
   } catch (error) { await client.query('ROLLBACK'); throw error; }
   finally { client.release(); }
 }));
@@ -172,8 +173,15 @@ app.put('/api/learning', route(async (req, res) => {
   if (!progress || typeof progress !== 'object' || Array.isArray(progress) || !dailyStats || typeof dailyStats !== 'object' || Array.isArray(dailyStats) || !Array.isArray(customWords)) {
     return res.status(400).json({ error: 'Неверный формат прогресса' });
   }
-  await pool.query('INSERT INTO learning_state(user_id,progress,daily_stats,custom_words) VALUES($1,$2,$3,$4) ON CONFLICT(user_id) DO UPDATE SET progress=$2,daily_stats=$3,custom_words=$4,updated_at=now()', [user.id, progress, dailyStats, JSON.stringify(customWords)]);
-  res.json({ ok: true });
+  const { revision, owner }=req.body;
+  if(owner!==user.id || !Number.isSafeInteger(revision) || revision<0)
+    return res.status(409).json({error:'Обновите данные аккаунта',conflict:true});
+  const args=[user.id,progress,dailyStats,JSON.stringify(customWords)];
+  const result=revision===0
+    ? await pool.query('INSERT INTO learning_state(user_id,progress,daily_stats,custom_words) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING revision',args)
+    : await pool.query('UPDATE learning_state SET progress=$2,daily_stats=$3,custom_words=$4,revision=revision+1,updated_at=now() WHERE user_id=$1 AND revision=$5 RETURNING revision',[...args,revision]);
+  if(!result.rowCount)return res.status(409).json({error:'Есть изменения на другом устройстве',conflict:true});
+  res.json({ok:true,revision:result.rows[0].revision});
 }));
 
 app.post('/api/words/claim', route(async (req, res) => {
