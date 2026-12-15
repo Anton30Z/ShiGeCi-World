@@ -1,7 +1,9 @@
+import {challenges} from '../components/games/Arcade';
+import {stalls} from './places';
 import type {Visit} from './interior';
 import type {LanternState} from './rounds';
 import type {TopicId,VocabWord,WordProgress} from '../types/vocab';
-export interface Flight {progress:number;pause:boolean;still:boolean;visit?:Visit;game?:LanternState}
+export interface Flight {language:0|1;progress:number;pause:boolean;still:boolean;visit?:Visit;game?:LanternState}
 export interface Venue {
   id:number;key:string;hanzi:string;name:[string,string];host:string;
   district:number;side:1|-1;color:string;topics:TopicId[];
@@ -12,6 +14,7 @@ export const venues:Venue[]=[
   {id:17,key:'station',hanzi:'海湾站',name:['Вокзал','Station'],host:'小安 · Xiǎo Ān',district:2,side:-1,color:'#386487',topics:['places','time','travel']},
   {id:18,key:'home',hanzi:'小院',name:['Мой двор','My courtyard'],host:'小梅 · Xiǎo Méi',district:4,side:1,color:'#895277',topics:['home','people']}
 ];
+export const gameAt=(id:number)=>challenges[stalls[Math.floor((id-5)/2)][(id-5)%2]];
 export const venueById=(id:number)=>venues.find(v=>v.id===id);
 export const region=(id:number)=>id<5?id:id<15?Math.floor((id-5)/2):venueById(id)?.district??0;
 export type Quality='auto'|'eco'|'high';

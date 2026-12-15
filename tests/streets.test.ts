@@ -8,10 +8,19 @@ import {Chase} from '../src/world/chase';
 test('all 19 façades are active, accessible and clear of the street including roofs',()=>{
   // Stub the sign painter only. Use the same meshes and transformations as WebGL.
   const previous=globalThis.document;
-  const painter={fillRect(){},strokeRect(){},fillText(){}};
+  const painter={measureText:(text:string)=>({width:text.length*65}),fillRect(){},strokeRect(){},fillText(){}};
   globalThis.document={createElement:()=>({getContext:()=>painter})} as unknown as Document;
   try{
-    const {blocks}=quarter();
+    const {blocks,signs}=quarter();
+    assert.equal(signs.length,19);
+    for(const sign of signs){
+      sign.show(1,0,Math.PI/2);
+      assert.equal(sign.geometry.drawRange.count,18);
+      assert.ok(sign.geometry.attributes.position.getZ(10)>.3);
+      sign.show(0,1,0);
+      assert.equal(sign.geometry.drawRange.count,12);
+      assert.equal(sign.geometry.attributes.uv.getY(2),.5);
+    }
     const active=blocks.filter(b=>b.id>=0);
     assert.deepEqual(active.map(b=>b.id),Array.from({length:19},(_,i)=>i));
     for(const b of blocks){

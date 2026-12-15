@@ -4,12 +4,11 @@ import {Layers,RefreshCw,ArrowRight,ArrowUp, BookOpen, Box, Check, ChevronRight,
 import {GamesSection, type ActiveGameId} from '../components/games/GamesSection';
 import type {AppSettings, DailyStats, HskLevel, VocabWord} from '../types/vocab';
 import {LanternQuest} from './LanternQuest';
-import {challenges} from '../components/games/Arcade';
 import type {Controls} from './planet';
-import {places,stalls,placeAtHash} from './places';
+import {places,placeAtHash} from './places';
 import {meaning} from './rounds';
 import {Chimes} from './chimes';
-import {venues,venueById,region,walkDeck,type Flight,type Venue,type Quality} from './city';
+import {venues,venueById,gameAt,region,walkDeck,type Flight,type Venue,type Quality} from './city';
 import {VisitPanel} from './VisitPanel';
 import {usePassport} from './passport';
 import type {WordProgress} from '../types/vocab';
@@ -82,7 +81,7 @@ export function World(p:Props){
   const [step,nextStep]=useState(0);
   const canvas=useRef<HTMLCanvasElement>(null),stats=useRef<HTMLOutputElement>(null);
   const [visible,setVisible]=useState(!document.hidden);
-  const flight=useRef<Flight>({progress:index,pause:false,still:false});
+  const flight=useRef<Flight>({language:lang,progress:index,pause:false,still:false});
   const [visit,enter]=useState<Venue|null>(null);
   const {book,patch,win,buy,failed}=usePassport(p.owner);
   const target=venueById(book.target)??venues[0];
@@ -92,7 +91,6 @@ export function World(p:Props){
   input.current.quality=book.quality;input.current.target=target.id;input.current.outfit=book.outfit;
   const deck=useMemo(()=>walkDeck(p.words,p.progress,near,Date.now()),[p.words,p.progress,near,p.due]);
   const word=deck[step%deck.length];
-  const gameAt=(id:number)=>challenges[stalls[Math.floor((id-5)/2)][(id-5)%2]];
   const go=(id:number)=>{
     open(false);showMap(false);
     const venue=venueById(id);
@@ -106,6 +104,7 @@ export function World(p:Props){
     input.current.teleport=i;update(i);choose(region(i));showMap(false);open(false);
   };
   const blocked=!!panel||p.hidden||p.busy||menu;
+  flight.current.language=lang;
   flight.current.pause=blocked;
   input.current.overview=overview;
   input.current.near=id=>{update(id);choose(region(id));nextStep(0);};

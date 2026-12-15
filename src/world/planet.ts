@@ -1,3 +1,4 @@
+import {signPhase} from './FlipSign';
 import {Chase} from './chase';
 import {interior} from './interior';
 import * as T from 'three';
@@ -26,10 +27,11 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
   Object.assign(sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,far:42});
   sun.shadow.normalBias=.022;sun.shadow.bias=-.00037;
   scene.add(sun,sun.target,new T.HemisphereLight(0xffffff,0x8cbbb9,1.22));
-  const {globe,blocks}=quarter(),hero=explorer(),fx=comic(renderer);
+  const {globe,blocks,signs}=quarter(),hero=explorer(),fx=comic(renderer);
   const wander=neighbors(globe);
   hero.root.position.y=R+.06;scene.add(globe,hero.root);
   const spawn=(i:number)=>i>=15?atVenue(i-15):atCentre(i);
+  let boardTime=0,boardLanguage=flight.language;
   let presenting=true,framing=1;
   const q=spawn(flight.progress),mapRotation=q.clone();
   let mapping=false;
@@ -121,6 +123,7 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
     const limit=input.quality==='eco'?30:60;
     if(ms-lastDraw<1000/(idle?(flight.still?8:24):limit)-1)return;
     lastDraw=ms;
+    const elapsed=last?ms-last:0;
     const dt=last?clamp((ms-last)*.001,.0001,.05):.016;last=ms;
     if(!flight.still)t+=dt;
     const width=canvas.clientWidth,height=canvas.clientHeight;
@@ -233,6 +236,13 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
       const cover=local.z>.3&&local.z<camera.position.z+b.r&&Math.abs(local.x-shift*local.z/dist)<b.r+.24;
       b.mesh.visible=zoom>.1||local.y>6&&!cover;
     }
+    // Reading time only runs while the street is on screen.
+    if(boardLanguage!==flight.language||targetQ){
+      boardLanguage=flight.language;
+      boardTime=0;
+    }else if(!mapping&&!flight.game)boardTime+=Math.min(elapsed,250);
+    const {page,angle:flip}=signPhase(boardTime,flight.still);
+    for(const sign of signs)if(sign.parent?.visible)sign.show(boardLanguage,page,flip);
     birds.position.x=sin(t*.18)*8;birds.position.y=R-1.4+sin(t*.4)*.5;birds.visible=zoom<.1;
     birds.children.forEach((b,i)=>b.rotation.z=(i%2?1:-1)*(1.19+sin(t*5+Math.floor(i/2))*.4));
     hero.root.visible=zoom<.8;

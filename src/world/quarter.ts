@@ -4,21 +4,9 @@ import {Model,randomStream,type Point} from './mesh';
 import {ink} from './ink';
 import {R,buildings,sites,routes,roads,ponds,frameAt,offset,nearest,doors,atVenue,feet} from './globe';
 import {venues,type Venue} from './city';
-import {places} from './places';
+import {FlipSign} from './FlipSign';
 const {PI,sin,cos}=Math;
 const cream='#f4efcf',brick='#cd5342',wood='#684747',dark='#34414c',teal='#327876',sun='#ffb949',glass='#749d9f';
-const signs=['玉块','词雨','拼字','水墨','听音','声调','部首','接龙','配对','对话'];
-function sign(text:string,w:number,h:number,x:number,y:number,z:number,color:string){
-  const c=document.createElement('canvas');c.width=512;c.height=160;
-  const ctx=c.getContext('2d')!;
-  ctx.fillStyle=color;ctx.fillRect(0,0,512,160);
-  ctx.strokeStyle=cream;ctx.lineWidth=4;ctx.strokeRect(9,9,494,142);
-  ctx.fillStyle=cream;ctx.font='bold 108px "Microsoft YaHei",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillText(text,256,86,465);
-  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
-  const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));
-  mesh.position.set(x,y,z);return mesh;
-}
 function lamp(m:Model,x:number,y:number,z:number){
   m.post(x,y-.42,z,.022,.86,sun);
   m.oval(x,y,z,.217,.28,.217,brick);
@@ -27,7 +15,7 @@ function lamp(m:Model,x:number,y:number,z:number){
 function house(id:number){
   const g=new T.Group();
   if(id<5){
-    g.add(hall(id),sign(places[id].hanzi,2.38,.661,0,2.795,2.159,"#233637"));
+    g.add(hall(id),new FlipSign(id,2.69,.79,2.795,2.159,"#233637"));
     return g;
   }
   const m=new Model(331+id,true);
@@ -58,8 +46,9 @@ function house(id:number){
   m.box(.45,height+.29,-.27,1.22,.56,.9,'#99a6a0');
   m.post(-1,height,0,.026,1.47,dark);
   m.box(-1,height+1.33,0,.72,.03,.029,dark);
-  m.box(0,2.758,1.77,2.51,.695,.26,wood);
-  g.add(sign(signs[id-5],2.42,.626,0,2.757,1.91,paint));
+  for(const side of [-1,1])m.box(side*1.19,2.91,1.88,.1,.22,.58,wood);
+  m.box(0,2.91,2.2,3.22,.92,.16,wood);
+  g.add(new FlipSign(id,3.1,.81,2.91,2.294,paint));
   for(const d of [-1,1]){
     m.post(d*(w-.2),0,2,.173,.41,'#ac6849',.239);
     for(let j=0;j<5;j++)m.rock(d*(w-.2)+m.rand()*.29-.145,.45+m.rand()*.36,2,.14,.245,.184,'#489461',true);
@@ -133,8 +122,8 @@ function storefront(venue:Venue){
     }
     m.box(0,5.24,0,5.14,.174,.25,teal);
   }
-  m.box(0,2.474,2.38,2.49,.65,.146,wood);
-  g.add(sign(venue.hanzi,2.34,.547,0,2.476,2.461,color),ink(m));
+  m.box(0,2.436,2.38,2.93,.79,.146,wood);
+  g.add(new FlipSign(venue.id,2.81,.69,2.436,2.461,color),ink(m));
   return g;
 }
 export function quarter(){
@@ -224,5 +213,7 @@ export function quarter(){
     if(clear(v,.52))place(v,streetProp(j*4+3),0,.52);
   }
   const ground=ink(terrain);ground.castShadow=false;globe.add(ground);
-  return {globe,blocks};
+  const signs:FlipSign[]=[];
+  globe.traverse(obj=>{if(obj instanceof FlipSign)signs.push(obj);});
+  return {globe,blocks,signs};
 }
