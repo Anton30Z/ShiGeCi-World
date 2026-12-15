@@ -29,7 +29,17 @@ if (import.meta.env.DEV) {
   }
 } else {
   registerSW({
-    immediate: false,
+    immediate: true,
+    onRegisteredSW(_, registration) {
+      if (!registration) return;
+      let checked = Date.now();
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && Date.now() - checked > 60_000) {
+          checked = Date.now();
+          void registration.update().catch(() => { /* Stay offline until next visit. */ });
+        }
+      });
+    },
     onNeedReload() {
       // Never force-reload mid-session
     },

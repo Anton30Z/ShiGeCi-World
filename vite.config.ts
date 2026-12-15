@@ -45,6 +45,8 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          // Activate on install so a normal navigation can use the new build.
+          skipWaiting: true,
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globIgnores: ['world/{dusk,jiangnan,journey,temple}.webp'],
           globPatterns: ['strokes/ARPHICPL.TXT','voice/starter-*.pack','voice/dialog.pack','voice/CREDITS.txt','**/*.{js,css,html,ico,png,svg,webp,woff,woff2,json}'],
