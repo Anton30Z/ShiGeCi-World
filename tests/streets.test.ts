@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Mesh,Vector3} from 'three';
 import {quarter} from '../src/world/quarter';
-import {buildings,interactionAt,nearest,R,roads} from '../src/world/globe';
+import {atCentre,feet,schools,buildings,interactionAt,nearest,R,roads} from '../src/world/globe';
 import {Chase} from '../src/world/chase';
 
 test('all 19 façades are active, accessible and clear of the street including roofs',()=>{
@@ -36,6 +36,15 @@ test('all 19 façades are active, accessible and clear of the street including r
       });
     }
   }finally{if(previous)globalThis.document=previous;else Reflect.deleteProperty(globalThis,'document');}
+});
+
+test('each centre arrival faces the correct entrance and opens the right activity',()=>{
+  for(const [index,school] of schools.entries()){
+    const rotation=atCentre(index);
+    const facing=school.clone().applyQuaternion(rotation);
+    assert.ok(facing.z<0&&Math.abs(facing.x)<.001);
+    assert.equal(interactionAt(feet(rotation)),index);
+  }
 });
 
 test('holding reverse, diagonal or side input turns the camera once without curving the path',()=>{

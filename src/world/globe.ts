@@ -57,6 +57,11 @@ export const buildings=[...schools,...shops,...destinations].map((p,id)=>{
   const radius=id<5?3.05:id<15?2.7:3.1;
   return {p,id,yaw,radius,street};
 });
+export function atCentre(index:number){
+  const {p,yaw}=buildings[index];
+  const orientation=new Quaternion().setFromAxisAngle(up,-yaw-.19).multiply(frameAt(p).invert());
+  return roll(orientation,0,6.12);
+}
 export function atVenue(index:number){
   const {p,yaw}=buildings[15+index];
   const rotation=new Quaternion().setFromAxisAngle(up,-yaw).multiply(frameAt(p).invert());

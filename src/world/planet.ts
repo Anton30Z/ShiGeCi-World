@@ -1,7 +1,7 @@
 import {Chase} from './chase';
 import {interior} from './interior';
 import * as T from 'three';
-import {arrival,feet,interactionAt,R,roll,sites,shops,up,destinations,atVenue} from './globe';
+import {atCentre,feet,interactionAt,R,roll,sites,shops,up,destinations,atVenue} from './globe';
 import {explorer} from './explorer';
 import {quarter} from './quarter';
 import {neighbors} from './neighbors';
@@ -29,14 +29,8 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
   const {globe,blocks}=quarter(),hero=explorer(),fx=comic(renderer);
   const wander=neighbors(globe);
   hero.root.position.y=R+.06;scene.add(globe,hero.root);
-  const spawn=(i:number)=>{
-    if(i>=15)return atVenue(i-15);
-    const orientation=arrival(i);
-    if(canvas.clientWidth<canvas.clientHeight){
-      roll(orientation,0,2.66);
-    }
-    return orientation;
-  };
+  const spawn=(i:number)=>i>=15?atVenue(i-15):atCentre(i);
+  let presenting=true,framing=1;
   const q=spawn(flight.progress),mapRotation=q.clone();
   let mapping=false;
   const ring=new T.Mesh(new T.RingGeometry(.17,.24,28),new T.MeshBasicMaterial({color:'#ffe38f',side:T.DoubleSide}));
@@ -147,7 +141,7 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
       frames=measure=0;return;
     }
     if(input.teleport!==null){
-      around=-1;targetQ=spawn(input.teleport);input.teleport=null;clear();pitch=0;facing=PI;
+      presenting=input.teleport<5;around=-1;targetQ=spawn(input.teleport);input.teleport=null;clear();pitch=0;facing=PI;
     }
     if(targetQ){
       q.slerp(targetQ,flight.still?1:1-Math.exp(-dt*7));
@@ -164,6 +158,7 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
       if(local.y>.99997)dest=null;
       else{x=local.x*R*3;z=local.z*R*3;}
     }
+    if(!mapping&&(x||z||spin||drag?.moved||input.jump))presenting=false;
     if(mapping){roll(mapRotation,x*dt*16,z*dt*16);x=z=0;}
     if(flight.game){x=z=0;clear();}
     const manual=mapping||!!flight.game||!!targetQ||!!drag||Math.abs(spin)>.0001;
@@ -224,12 +219,14 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
     }
     zoom=flight.still?Number(input.overview):damp(zoom,Number(input.overview),6,dt);
     globe.quaternion.copy(q).slerp(mapRotation,zoom);
-    const angle=.265+pitch+(flight.still?0:.09*walk);
-    const dist=(mobile?4.38:3.99)+(flight.still?0:.86*walk);
-    const shift=(mobile?.29:.79)*(1-.6*walk);
+    framing=flight.still?Number(presenting):damp(framing,Number(presenting),5,dt);
+    const angle=.265+pitch+(flight.still?0:.09*walk)+framing*.084;
+    const dist=(mobile?4.38:3.99)+(flight.still?0:.86*walk)+framing*(mobile?2.84:3.85);
+    const shift=lerp((mobile?.29:.79)*(1-.6*walk),mobile?.06:.35,framing);
+    const aim=R+1.47+framing*2.32;
     const far=Math.max(48,42/camera.aspect);
-    camera.position.set(shift*(1-zoom),lerp(R+1.47+sin(angle)*dist,far,zoom),lerp(dist*cos(angle),.01,zoom));
-    camera.lookAt(shift*(1-zoom),lerp(R+1.47,0,zoom),0);
+    camera.position.set((shift+framing*1.48)*(1-zoom),lerp(aim+sin(angle)*dist,far,zoom),lerp(dist*cos(angle),.01,zoom));
+    camera.lookAt((shift+framing*.64)*(1-zoom),lerp(aim,0,zoom),0);
     camera.fov=lerp(mobile?68:51,67,zoom);camera.updateProjectionMatrix();
     for(const b of blocks){
       local.copy(b.p).applyQuaternion(q).multiplyScalar(R);

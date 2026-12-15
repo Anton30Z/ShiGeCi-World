@@ -1,3 +1,4 @@
+import {hall} from './hall';
 import * as T from 'three';
 import {Model,randomStream,type Point} from './mesh';
 import {ink} from './ink';
@@ -24,11 +25,16 @@ function lamp(m:Model,x:number,y:number,z:number){
   for(const d of [-1,1])m.post(x,y+d*.24-.033,z,.112,.066,sun);
 }
 function house(id:number){
-  const m=new Model(331+id,true),g=new T.Group(),main=id<5,shop=id>=5&&id<15;
+  const g=new T.Group();
+  if(id<5){
+    g.add(hall(id),sign(places[id].hanzi,2.38,.661,0,2.795,2.159,"#233637"));
+    return g;
+  }
+  const m=new Model(331+id,true);
   const paint=[brick,teal,'#40739a','#765170','#c05735'][id%5];
-  const width=main?4.6:3.72,w=width/2;
-  const height=main?[5.4,4.97,6.14,5.76,5.08][id]:shop?3.24:3.6+m.rand()*4.1;
-  const wall=main?[cream,"#f8c8ac","#c8dcc4","#f7e3b0","#eb9868"][id]:m.pick(['#ffe5b7','#dfdec7','#e9e6d9','#a9c5b2','#ffcfaa']);
+  const width=3.72,w=width/2;
+  const height=3.24;
+  const wall=m.pick(['#ffe5b7','#dfdec7','#e9e6d9','#a9c5b2','#ffcfaa']);
   m.box(0,height*.5-.21,0,width,height+.42,3.22,wall);
   m.box(0,.11,0,width+.17,.47,3.34,'#aba190');
   m.box(0,height,0,width+.2,.195,3.46,dark);
@@ -41,64 +47,22 @@ function house(id:number){
     m.box(x,1.43,1.72,w-.99,1.39,.05,glass);
     m.box(x,1.43,1.76,.045,1.39,.05,cream);
     m.box(x,.684,1.79,w-.78,.124,.21,paint);
-    m.post(s*(w-.1),-.1,1.64,.096,height+.18,main?brick:wood);
-    for(let level=3.72;level<height-.32;level+=1.9){
-      for(let n=-1;n<=1;n++){
-        m.box(s*(w*.53)+n*.443,level,1.638,.421,1.15,.061,dark);
-        m.box(s*(w*.53)+n*.443,level,1.676,.346,1.062,.042,glass);
-        m.box(s*(w+.01),level,n*.51,.06,1.06,.45,glass);
-      }
-      m.box(s*(w*.53),level-.63,1.77,1.52,.12,.42,cream);
-    }
+    m.post(s*(w-.1),-.1,1.64,.096,height+.18,wood);
     m.box(s*(w+.08),1.91,.68,.199,.512,.81,'#cccab8');
     for(let k=0;k<4;k++)m.box(s*(w+.19),1.76+k*.096,.68,.03,.03,.62,dark);
   }
-  if(main){
-    for(const y of [2.99,height]){
-      for(const s of [-1,1])for(let n=-6;n<6;n++){
-        const p=(k:number,r:number):Point=>[(w+.45)*k/6,y+.75*(1-r)+.39*(k/6)**4*r,s*2.27*r];
-        m.quad(p(n,0),p(n+1,0),p(n+1,1),p(n,1),dark);
-        m.pole(p(n,1),p(n+1,1),.061,teal);
-        m.pole(p(n,0),p(n,1),.04,'#53636a');
-      }
-      m.pole([-w-.6,y+.8,0],[w+.6,y+.8,0],.11,wood);
-    }
-    for(const d of [-1,1])lamp(m,d*1.87,2.49,2);
-  }else{
-    for(let i=0;i<10;i++){
-      m.box((i-4.5)*width/10,2.48,1.92,width/10,.11,.73,i%2?paint:cream);
-      m.box((i-4.5)*width/10,2.36,2.25,width/10,.22,.07,i%2?paint:cream);
-    }
-    m.box(.45,height+.29,-.27,1.22,.56,.9,'#99a6a0');
-    m.post(-1,height,0,.026,1.47,dark);
-    m.box(-1,height+1.33,0,.72,.03,.029,dark);
+  for(let i=0;i<10;i++){
+    m.box((i-4.5)*width/10,2.48,1.92,width/10,.11,.73,i%2?paint:cream);
+    m.box((i-4.5)*width/10,2.36,2.25,width/10,.22,.07,i%2?paint:cream);
   }
-  if(main||shop){
-    m.box(0,2.758,1.77,2.51,.695,.26,wood);
-    g.add(sign(main?places[id].hanzi:signs[id-5],2.42,.626,0,2.757,1.91,paint));
-    for(const d of [-1,1]){
-      m.post(d*(w-.2),0,2,.173,.41,'#ac6849',.239);
-      for(let j=0;j<5;j++)m.rock(d*(w-.2)+m.rand()*.29-.145,.45+m.rand()*.36,2,.14,.245,.184,'#489461',true);
-    }
-  }
-  if(main){
-    // Corner shop curtains and weighted fabric flags.
-    for(const s of [-1,1]){
-      m.pole([s*1.82,3.9,1.69],[s*1.82,3.9,2.45],.038,wood);
-      m.box(s*1.82,3.364,2.4,.52,1.09,.038,paint);
-      for(let j=0;j<3;j++)m.box(s*1.82,2.9+.072*j,2.426,.45,.026,.02,sun);
-      m.post(s*1.82,3.53,2.44,.125,.023,cream,.124,12);
-      for(let j=0;j<3;j++){
-        const x=s*(1.09+.227*j);
-        m.box(x,1.27,1.78,.164,.3+j*.075,.061,[sun,cream,brick][j]);
-      }
-    }
-    if(id===2){
-      m.post(0,height+.37,0,.66,1.02,sun,.49,12);
-      m.post(0,height+1.35,0,.529,.17,wood,.52,12);
-      m.post(0,height+.34,0,.81,.16,wood,.68,12);
-    }
-    if(id===4)for(let j=-4;j<=4;j++)lamp(m,j*.49,4.36+j*j*.034,2.1);
+  m.box(.45,height+.29,-.27,1.22,.56,.9,'#99a6a0');
+  m.post(-1,height,0,.026,1.47,dark);
+  m.box(-1,height+1.33,0,.72,.03,.029,dark);
+  m.box(0,2.758,1.77,2.51,.695,.26,wood);
+  g.add(sign(signs[id-5],2.42,.626,0,2.757,1.91,paint));
+  for(const d of [-1,1]){
+    m.post(d*(w-.2),0,2,.173,.41,'#ac6849',.239);
+    for(let j=0;j<5;j++)m.rock(d*(w-.2)+m.rand()*.29-.145,.45+m.rand()*.36,2,.14,.245,.184,'#489461',true);
   }
   g.add(ink(m));return g;
 }
