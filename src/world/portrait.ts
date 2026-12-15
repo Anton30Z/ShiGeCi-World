@@ -1,6 +1,8 @@
 import * as T from 'three';
 
-function drawFace(ctx:CanvasRenderingContext2D, open:number){
+type Smile='gentle'|'wide'|'open';
+
+function drawFace(ctx:CanvasRenderingContext2D, open:number, smile:Smile){
   const skin=ctx.createLinearGradient(0,-95,0,155);
   skin.addColorStop(0,'#edaf92');
   skin.addColorStop(.42,'#ffdbc0');
@@ -50,16 +52,21 @@ function drawFace(ctx:CanvasRenderingContext2D, open:number){
     ctx.lineWidth=5;
     ctx.stroke(open ? lash : new Path2D('M42 8 Q73 23 101 5'));
     ctx.fillStyle=ctx.strokeStyle;
-    if(open) ctx.fill(new Path2D(`M81 ${top-2} Q98 ${top+3} 107 ${top-6} Q104 ${top+8} 96 ${top+11} Z`));
+    if(open && smile==='gentle') ctx.fill(new Path2D(`M81 ${top-2} Q98 ${top+3} 107 ${top-6} Q104 ${top+8} 96 ${top+11} Z`));
     ctx.restore();
   }
   oval(0,45,5,2.5,'#ecab90');
   ctx.strokeStyle='#aa5049';
   ctx.lineWidth=4;
-  ctx.stroke(new Path2D('M-20 76 Q0 90 20 76'));
+  if(smile==='open'){
+    ctx.fillStyle='#9a473f';
+    ctx.fill(new Path2D('M-24 70 Q0 78 24 70 Q0 111 -24 70'));
+  }else{
+    ctx.stroke(new Path2D(smile==='wide' ? 'M-28 69 Q0 99 28 69' : 'M-20 76 Q0 90 20 76'));
+  }
 }
 
-export function portrait(){
+export function portrait(smile:Smile='gentle'){
   // Prepaint the blink in one atlas. Only the UV offset changes during play.
   const canvas=document.createElement('canvas');
   canvas.width=512;
@@ -68,7 +75,7 @@ export function portrait(){
   ctx.scale(.5,.5);
   ctx.translate(512,256);
   for(const open of [1,.5,0]){
-    drawFace(ctx,open);
+    drawFace(ctx,open,smile);
     ctx.translate(0,512);
   }
   const map=new T.CanvasTexture(canvas);
@@ -76,7 +83,9 @@ export function portrait(){
   map.repeat.y=1/3;
   map.offset.y=2/3;
   // Centre the illustration on +Z and keep the seam behind the hair.
-  const mesh=new T.Mesh(new T.SphereGeometry(1,40,28,-Math.PI/2),new T.MeshBasicMaterial({map}));
+  const segments=smile==='gentle' ? 40 : 24;
+  const geometry=new T.SphereGeometry(1,segments,segments===40 ? 28 : 16,-Math.PI/2);
+  const mesh=new T.Mesh(geometry,new T.MeshBasicMaterial({map}));
   mesh.scale.set(.172,.19,.159);
   mesh.position.set(0,-.012,.058);
   mesh.castShadow=true;
