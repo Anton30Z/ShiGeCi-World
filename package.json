@@ -8,6 +8,7 @@
     "predev": "node --import tsx scripts/strokes.mjs",
     "prebuild": "node --import tsx scripts/strokes.mjs",
     "dev": "vite --port=3011 --host=127.0.0.1",
+    "phone": "npm run build && node scripts/phone.mjs",
     "api": "node server/index.mjs",
     "build": "vite build",
     "preview": "vite preview",
