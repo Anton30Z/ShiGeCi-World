@@ -1,3 +1,4 @@
+import {portrait} from './portrait';
 import * as T from 'three';
 import {Model} from './mesh';
 import {ink} from './ink';
@@ -29,28 +30,21 @@ export function explorer(){
   head.position.y=1.502;
   const face=new Model(6,true);
   face.oval(0,.026,-.026,.207,.229,.193,hair);
-  face.oval(0,-.012,.054,.168,.19,.156,skin);
   face.oval(0,.129,.045,.195,.121,.178,hair);
-  face.oval(-.066,.09,.169,.128,.064,.041,hair,.35);
-  face.oval(.112,.069,.145,.076,.056,.057,hair,-.8);
-  face.oval(0,-.056,.212,.013,.014,.009,'#db957c');
-  face.oval(0,-.105,.187,.025,.005,.006,'#9f534d');
-  const eyes=new Model(1,true);
+  face.oval(-.066,.105,.169,.128,.064,.041,hair,.35);
+  face.oval(.112,.082,.145,.076,.056,.057,hair,-.8);
   for(const s of [-1,1]){
     face.oval(s*.16,-.024,.026,.038,.057,.03,skin);
     face.oval(s*.156,.026,.109,.033,.119,.048,hair,-.13*s);
     face.oval(s*.174,-.063,.045,.019,.027,.02,gold);
-    face.oval(s*.082,-.059,.19,.034,.012,.009,'#ed9d85');
-    face.oval(s*.074,.026,.197,.04,.006,.008,hair,-s*.08);
-    eyes.oval(s*.071,0,.201,.019,.032,.012,black);
-    eyes.oval(s*.070,.012,.213,.006,.008,.005,coat);
   }
   face.oval(.056,.19,-.159,.11,.092,.107,red);
   face.oval(.054,.224,-.17,.094,.073,.107,hair);
   face.pole([-.125,.166,-.197],[.229,.306,-.184],.009,gold);
   face.oval(.229,.306,-.184,.023,.023,.023,red);
   head.add(ink(face));
-  const lids=ink(eyes);lids.position.y=-.017;head.add(lids);
+  const expression=portrait();
+  head.add(expression.mesh);
   const pony=new Model(4,true);
   pony.oval(.03,-.099,-.086,.098,.196,.09,hair,.24,.46);
   pony.oval(.086,-.25,-.155,.067,.132,.064,hair,.41,.24);
@@ -104,7 +98,7 @@ export function explorer(){
     body.rotation.z=-.049*Math.sin(phase)*speed;
     head.rotation.y=.27*Math.sin(t*1.4)*(1-speed)+.26*Math.sin(turn);
     head.rotation.x=.034*Math.sin(phase)*speed-.035;
-    lids.scale.y=Math.max(.06,Math.min(1,Math.abs(t%3.8-2)*14));
+    expression.blink(Math.min(1,Math.abs(t%3.8-2)*14));
     braid.rotation.x=.17+speed*.63+.22*Math.sin(phase);
     for(const {sleeve,thigh,shin,side} of limbs){
       const step=side*Math.sin(phase)*speed;
