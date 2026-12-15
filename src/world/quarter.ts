@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {Model,randomStream,type Point} from './mesh';
 import {ink} from './ink';
-import {R,destinations,sites,schools,shops,routes,roads,ponds,frameAt,offset,nearest,doors,atVenue,feet} from './globe';
+import {R,buildings,sites,routes,roads,ponds,frameAt,offset,nearest,doors,atVenue,feet} from './globe';
 import {venues,type Venue} from './city';
 import {places} from './places';
 const {PI,sin,cos}=Math;
@@ -173,28 +173,6 @@ function storefront(venue:Venue){
   g.add(sign(venue.hanzi,2.34,.547,0,2.476,2.461,color),ink(m));
   return g;
 }
-function cart(id:number){
-  const m=new Model(id,true);
-  const paint=[sun,teal,brick,'#f2986a',glass][id];
-  m.box(0,.598,0,1.54,.64,2.75,paint);
-  m.box(0,1.34,-.602,1.55,.91,1.52,cream);
-  m.box(0,1.24,.75,1.43,.77,1.04,glass);
-  m.box(0,1.67,.75,1.54,.109,1.25,paint);
-  m.box(0,.41,1.43,1.6,.167,.167,dark);
-  m.box(0,.57,1.39,.6,.181,.03,teal);
-  for(const side of [-1,1]){
-    m.box(side*.704,1.25,1.255,.091,.803,.084,paint);
-    m.box(side*.808,1.245,.98,.254,.244,.132,dark);
-    m.box(side*.81,1.31,-.6,.087,.121,1.52,paint);
-    m.box(side*.81,1.441,-.6,.087,.036,1.52,paint);
-    m.pole([side*.53,.696,1.374],[side*.53,.696,1.441],.168,cream,.16,12);
-    for(const z of [-.89,.89]){
-      m.pole([side*.629,.259,z],[side*.82,.259,z],.297,dark,.297,16);
-      m.pole([side*.82,.259,z],[side*.841,.259,z],.139,cream,.139,10);
-    }
-  }
-  return ink(m);
-}
 export function quarter(){
   const globe=new T.Group();
   const blocks:{p:T.Vector3;r:number;mesh:T.Object3D;id:number}[]=[];
@@ -223,21 +201,15 @@ export function quarter(){
       const x=(k-2.8)*.53;
       terrain.quad(v(x,3.49),v(x+.29,3.49),v(x+.29,4.46),v(x,4.46),cream);
     }
-    // Utility lines sag between upright poles on opposite sides of the street.
-    const wire=(k:number,z:number):Point=>offset(p,(k-8)*.686,z).multiplyScalar(R+4.52+.015*(k-8)**2).toArray() as Point;
-    for(const z of [-2.26,-2.54]){
-      for(let k=0;k<16;k++)terrain.pole(wire(k,z),wire(k+1,z),.012,dark,.012,4);
-      for(const k of [0,16])terrain.pole(offset(p,(k-8)*.686,z).multiplyScalar(R).toArray() as Point,wire(k,z),.042,dark);
-    }
     if(i===0){
+      for(const x of [-3.9,3.9])terrain.pole(offset(p,x,2.08).multiplyScalar(R).toArray() as Point,offset(p,x,2.08).multiplyScalar(R+4.84).toArray() as Point,.055,dark);
       for(let k=-4;k<=4;k++){
         const a=(k:number):Point=>offset(p,k*.975,2.08).multiplyScalar(R+4.36+k*k*.029).toArray() as Point;
         if(k<4)terrain.pole(a(k),a(k+1),.018,dark);
         const [x,y,z]=a(k);lamp(terrain,x,y-.31,z);
       }
     }
-    const v=offset(p,2.51,4.8);
-    place(v,streetProp(4*i),Math.PI,.21);
+
   }
   for(const p of ponds){
     for(let k=0;k<48;k++){
@@ -251,57 +223,41 @@ export function quarter(){
     mesh.quaternion.copy(frameAt(p));mesh.rotateY(yaw);globe.add(mesh);
     blocks.push({p,mesh,r,id});
   }
-  schools.forEach((p,i)=>place(p,house(i),i%2?-1.06:1.06,2.80,i));
-  shops.forEach((p,i)=>place(p,house(i+5),i%2?-PI/2:PI/2,2.67,i+5));
-  for(const [i,p] of sites.entries()){
-    place(offset(p,i%2?3.91:-3.91,-6.52),cart(i),i%2?-.34:.34,1.85);
-    for(const s of [-1,1]){
-      if(i>0&&s===(i%2?-1:1))place(offset(p,s*5.5,1.18),house(20+i+(s+1)*3),-s*PI/2,2.43);
-      place(offset(p,s*3.13,9.54),streetProp(s>0?1:3),-s*PI/2,.49);
+  const arrivals=venues.map((_,i)=>feet(atVenue(i)));
+  for(const {p,id,yaw,radius,street} of buildings){
+    place(p,id<15?house(id):storefront(venues[id-15]),yaw,radius,id);
+    // A paved walk from the actual front door to the pavement.
+    const width=id>=15?1.85:1.32;
+    const side=p.clone().cross(street).normalize();
+    const edge=(j:number,s:number)=>p.clone().lerp(street,j/12).normalize()
+      .multiplyScalar(R).addScaledVector(side,s*width).normalize().multiplyScalar(R+.066).toArray() as Point;
+    const end=id<16?7:12;
+    for(let j=1;j<end;j++){
+      terrain.quad(edge(j,-1),edge(j+1,-1),edge(j+1,1),edge(j,1),j%2?'#dfcfb3':'#e7d9bf');
     }
   }
+  const walks=buildings.flatMap(({p,street})=>Array.from({length:13},(_,i)=>p.clone().lerp(street,i/12).normalize()));
   function clear(p:T.Vector3,r:number){
-    return nearest(p,arrivals).distance>r+2&&blocks.every(b=>b.p.distanceTo(p)*R>b.r+r+.61)&&nearest(p,doors).distance>r+1.2&&nearest(p,ponds).distance>r+3.42;
+    return nearest(p,roads).distance>3.25+r&&nearest(p,walks).distance>2+r&&
+      nearest(p,arrivals).distance>r+2&&nearest(p,doors).distance>r+1.2&&
+      nearest(p,ponds).distance>r+3.8&&blocks.every(b=>b.p.distanceTo(p)*R>b.r+r+.5);
   }
-  const arrivals=destinations.map((_,i)=>feet(atVenue(i)));
-  for(const [i,p] of destinations.entries()){
-    const venue=venues[i];
-    place(p,storefront(venue),venue.yaw,2.68,venue.id);
-    if(!i)continue;
-    // Tile the square in tangent coordinates, then project it onto the planet.
-    const tile=(x:number,z:number)=>offset(p,x,z).multiplyScalar(R+.082).toArray() as Point;
-    for(let x=-5;x<5;x++)for(let z=-2;z<10;z++){
-      terrain.quad(tile(x,z),tile(x+1,z),tile(x+1,z+1),tile(x,z+1),
-        Math.abs(x+.5)>3?'#a8b5ac':(x+z)%2?'#e2ceab':'#dbc7a6');
-    }
-  }
-  for(const [i,p] of destinations.entries()){
-    if(!i)continue;
-    for(const side of [-1,1]){
-      const sideHouse=offset(p,side*6.6,5);
-      if(clear(sideHouse,2.46))place(sideHouse,house(23+i),-side*PI/2,2.46);
-      const prop=offset(p,side*3.35,3.5);
-      if(clear(prop,.45))place(prop,streetProp(i*4),0,.45);
-    }
-  }
-  for(const line of routes.slice(0,9)){
-    for(let j=4;j<line.length-3;j+=5){
+  for(const line of routes){
+    for(let j=4;j<line.length-3;j+=9){
       const p=line[j],side=line[j+1].clone().sub(p).cross(p).normalize();
       for(const s of [-1,1]){
-        const v=p.clone().addScaledVector(side,s*.335).normalize();
-        if(clear(v,2.1)&&nearest(v,roads).distance>3.63&&rnd()>.32){
+        const v=p.clone().addScaledVector(side,s*.29).normalize();
+        const id=Math.floor(rnd()*16),r=[.24,.68,1.08,.5][id%4];
+        if(clear(v,r)){
           const dir=p.clone().applyQuaternion(frameAt(v).invert());
-          place(v,house(16+Math.floor(rnd()*99)),Math.atan2(dir.x,dir.z),2.42);
-        }else{
-          const u=p.clone().addScaledVector(side,s*.192).normalize();
-          if(clear(u,.51)&&nearest(u,roads).distance>2.45)place(u,streetProp(Math.floor(rnd()*16)),rnd()*6,.42);
+          place(v,streetProp(id),Math.atan2(dir.x,dir.z),r);
         }
       }
     }
   }
-  for(let j=0;j<125;j++){
+  for(let j=0;j<160;j++){
     const v=new T.Vector3(rnd()-.5,rnd()-.5,rnd()-.5).normalize();
-    if(clear(v,.4)&&nearest(v,arrivals).distance>5&&nearest(v,roads).distance>3.3)place(v,streetProp(j*4+3),0,.31);
+    if(clear(v,.52))place(v,streetProp(j*4+3),0,.52);
   }
   const ground=ink(terrain);ground.castShadow=false;globe.add(ground);
   return {globe,blocks};

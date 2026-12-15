@@ -249,7 +249,7 @@ function WalkPad({state,ru}:{state:Controls;ru:boolean}){
     const rect=e.currentTarget.getBoundingClientRect();
     const x=e.clientX-rect.left-rect.width/2,y=e.clientY-rect.top-rect.height/2;
     const len=Math.max(30,Math.hypot(x,y));
-    state.stick=[x/len,y/len];
+    state.stick=Math.hypot(x,y)<4?[0,0]:[x/len,y/len];
     e.currentTarget.style.setProperty('--pad-x',30*x/len+'px');
     e.currentTarget.style.setProperty('--pad-y',30*y/len+'px');
   };

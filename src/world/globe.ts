@@ -6,12 +6,19 @@ export const south=new Vector3(0,0,1);
 export function frameAt(normal:Vector3){
   return new Quaternion().setFromUnitVectors(up,normal);
 }
-export const sites=[up.clone(),new Vector3(.92,.03,.4).normalize(),new Vector3(-.84,-.04,.54).normalize(),new Vector3(-.1,0,-1).normalize(),up.clone().negate()];
+// Five districts along a great circle. Each plot is measured in surface metres.
+const circuit=2*Math.PI*R;
+const ring=(distance:number)=>new Vector3(0,Math.cos(distance/R),Math.sin(distance/R));
+const district=(i:number)=>i*circuit/5;
+export const sites=Array.from({length:5},(_,i)=>ring(district(i)));
+function lateral(distance:number,x:number){
+  return ring(distance).multiplyScalar(Math.cos(x/R)).setX(Math.sin(x/R));
+}
 export function offset(origin:Vector3,x:number,z:number){
   return new Vector3(x,R,z).normalize().applyQuaternion(frameAt(origin));
 }
-export const schools=sites.map((site,i)=>offset(site,i%2?5.17:-5.17,.03));
-export const shops=sites.flatMap(site=>[-1,1].map(d=>offset(site,d*5.6,6.7)));
+export const schools=sites.map((_,i)=>lateral(district(i),i%2?6.22:-6.22));
+export const shops=sites.flatMap((_,i)=>[-1,1].map(d=>lateral(district(i)+6.7,d*6.22)));
 export const doors=sites.map(site=>offset(site,0,7.4));
 export function arrival(i:number){
   return new Quaternion().setFromAxisAngle(new Vector3(1,0,0),-Math.atan2(7.4,R)).multiply(frameAt(sites[i]).invert());
@@ -31,26 +38,34 @@ export function nearest(p:Vector3,targets:Vector3[]){
   targets.forEach((v,i)=>{const dot=v.dot(p);if(dot>best){best=dot;id=i;}});
   return {id,distance:R*Math.acos(Math.min(1,best))};
 }
-export const ponds=[new Vector3(.54,.58,-.63).normalize(),new Vector3(-.59,-.69,-.42).normalize(),new Vector3(-.23,.31,.923).normalize()];
-export const roads:Vector3[]=[];
-export const routes:Vector3[][]=[];
-for(const [i,j] of [[0,1],[0,2],[0,3],[1,2],[2,3],[3,1],[1,4],[2,4],[3,4]]){
-  const route:Vector3[]=[];routes.push(route);
-  const a=sites[i],b=sites[j],side=a.clone().cross(b).normalize();
-  for(let k=0;k<=48;k++){
-    const u=k/48;
-    route.push(a.clone().lerp(b,u).normalize().addScaledVector(side,.12*Math.sin(u*Math.PI*2)).normalize());
-  }
-}
-for(const r of routes)roads.push(...r);
-sites.forEach((a,i)=>{
-  const r=Array.from({length:86},(_,k)=>offset(a,0,(k-42)*.44));routes.push(r);roads.push(...r);
-  for(let j=0;j<2;j++)for(let k=0;k<18;k++)roads.push(doors[i].clone().lerp(shops[i*2+j],k/18).normalize());
-});
 
-export const destinations=venues.map(v=>new Vector3(...v.normal).normalize());
+const branch=(i:number)=>district(i)-6.7;
+export const destinations=venues.map(v=>v.key==='tea'?lateral(0,6.22):lateral(branch(v.district),v.side*18.6));
+export const routes=[Array.from({length:241},(_,j)=>ring(circuit*j/240))];
+for(const v of venues){
+  if(v.key==='tea')continue;
+  routes.push(Array.from({length:33},(_,j)=>lateral(branch(v.district),v.side*j*.4)));
+}
+export const roads=routes.flat();
+export const ponds=[lateral(0,-15),lateral(43,16),lateral(74,-16)];
+
+// Aim every doorway down the shortest arc to its own street.
+export const buildings=[...schools,...shops,...destinations].map((p,id)=>{
+  const street=roads[nearest(p,roads).id];
+  const local=street.clone().applyQuaternion(frameAt(p).invert());
+  const yaw=Math.atan2(local.x,local.z);
+  const radius=id<5?3.05:id<15?2.7:3.1;
+  return {p,id,yaw,radius,street};
+});
 export function atVenue(index:number){
-  const rotation=new Quaternion().setFromAxisAngle(up,-venues[index].yaw).multiply(frameAt(destinations[index]).invert());
-  roll(rotation,0,index===0?4.35:6.18);
-  return rotation;
+  const {p,yaw}=buildings[15+index];
+  const rotation=new Quaternion().setFromAxisAngle(up,-yaw).multiply(frameAt(p).invert());
+  return roll(rotation,0,index===0?4.35:6.18);
+}
+
+export function interactionAt(pos:Vector3){
+  const venue=nearest(pos,destinations),shop=nearest(pos,shops);
+  if(venue.distance<(venue.id===0?5.42:6.65)&&venue.distance<shop.distance)return venue.id+15;
+  if(shop.distance<4.55)return shop.id+5;
+  return nearest(pos,sites).id;
 }

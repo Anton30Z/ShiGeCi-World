@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync,statSync} from 'node:fs';
-import {atVenue,feet,nearest,destinations,sites,shops} from '../src/world/globe';
+import {atVenue,feet,nearest,destinations,interactionAt} from '../src/world/globe';
 import {missions,phrases} from '../src/world/missions';
 import {venues,walkDeck} from '../src/world/city';
 import {earn,purchase,type Passport} from '../src/world/passport';
@@ -12,7 +12,7 @@ test('each arrival faces its venue within interaction radius',()=>{
     const {id,distance}=nearest(position,destinations);
     assert.equal(id,i);
     assert.ok(Math.abs(local.x)<1e-5&&local.z<0);
-    assert.ok(distance<Math.min(i?6.65:5.42,nearest(position,shops).distance+1.55,nearest(position,sites).distance+1.3),v.key);
+    assert.equal(interactionAt(position),v.id,v.key);
   });
 });
 test('all story choices have visuals, translations and offline audio',()=>{

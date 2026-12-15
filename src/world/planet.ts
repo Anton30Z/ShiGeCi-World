@@ -1,6 +1,7 @@
+import {Chase} from './chase';
 import {interior} from './interior';
 import * as T from 'three';
-import {arrival,feet,nearest,R,roll,sites,shops,up,destinations,atVenue} from './globe';
+import {arrival,feet,interactionAt,R,roll,sites,shops,up,destinations,atVenue} from './globe';
 import {explorer} from './explorer';
 import {quarter} from './quarter';
 import {neighbors} from './neighbors';
@@ -32,8 +33,7 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
     if(i>=15)return atVenue(i-15);
     const orientation=arrival(i);
     if(canvas.clientWidth<canvas.clientHeight){
-      roll(orientation,0,1.31);
-      orientation.premultiply(new T.Quaternion().setFromAxisAngle(up,i%2?.255:-.291));
+      roll(orientation,0,2.66);
     }
     return orientation;
   };
@@ -56,7 +56,8 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
   let frames=0,measure=0,cap=1.65,lastDraw=0,velocity=new T.Vector2(),stride=0;
   let room:ReturnType<typeof interior>|undefined;
   let game:ReturnType<typeof festivalLights>|undefined;
-  const clear=()=>{keys.clear();dest=null;drag=null;input.stick=[0,0];turn=0;};
+  const chase=new Chase();
+  const clear=()=>{chase.reset();velocity.set(0,0);stride=0;keys.clear();dest=null;drag=null;input.stick=[0,0];turn=0;};
   const key=(e:KeyboardEvent)=>{
     if(flight.pause||flight.visit||flight.game||e.ctrlKey||e.metaKey||e.altKey)return;
     if(['KeyA','KeyD','KeyS','KeyW','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','Space'].includes(e.code)){
@@ -165,6 +166,16 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
     }
     if(mapping){roll(mapRotation,x*dt*16,z*dt*16);x=z=0;}
     if(flight.game){x=z=0;clear();}
+    const manual=mapping||!!flight.game||!!targetQ||!!drag||Math.abs(spin)>.0001;
+    const travel=chase.step(x,z,dt,manual,!!dest);
+    if(travel.yaw){
+      q.premultiply(new T.Quaternion().setFromAxisAngle(up,travel.yaw));
+      // Rotate residual momentum into the new view before easing.
+      const vx=velocity.x,vz=velocity.y;
+      velocity.set(vx*cos(travel.yaw)+vz*sin(travel.yaw),vz*cos(travel.yaw)-vx*sin(travel.yaw));
+      facing+=travel.yaw;pan+=travel.yaw;
+    }
+    x=travel.x;z=travel.z;
     const k=Math.max(1,hypot(x,z));x/=k;z/=k;
     if(mapping||flight.game||targetQ)velocity.set(0,0);
     else velocity.lerp(new T.Vector2(x,z),flight.still?1:1-Math.exp(-dt*(x||z?12:21)));
@@ -196,9 +207,7 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
     input.jump=false;vy-=dt*13;air=Math.max(0,air+vy*dt);if(!air)vy=0;
     hero.animate(t,dt,walk,facing,air,input.outfit);
     wander(t,pos);
-    const site=nearest(pos,sites),shop=nearest(pos,shops);
-    const venue=nearest(pos,destinations);
-    const near=venue.distance<(venue.id===0?5.42:6.65)&&venue.distance<Math.min(shop.distance+1.55,site.distance+1.3)?venues[venue.id].id:shop.distance<4.28&&shop.distance<site.distance?shop.id+5:site.id;
+    const near=interactionAt(pos);
     drawRadar(ms);
     if(input.compass){
       const target=destinations[input.target-15]??sites[0];
@@ -215,13 +224,13 @@ export function startPlanet(canvas:HTMLCanvasElement,flight:Flight,input:Control
     }
     zoom=flight.still?Number(input.overview):damp(zoom,Number(input.overview),6,dt);
     globe.quaternion.copy(q).slerp(mapRotation,zoom);
-    const angle=.265+pitch;
-    const dist=(mobile?4.06:3.99)+(flight.still?0:.32*walk);
-    const shift=mobile?.29:.79;
+    const angle=.265+pitch+(flight.still?0:.09*walk);
+    const dist=(mobile?4.38:3.99)+(flight.still?0:.86*walk);
+    const shift=(mobile?.29:.79)*(1-.6*walk);
     const far=Math.max(48,42/camera.aspect);
     camera.position.set(shift*(1-zoom),lerp(R+1.47+sin(angle)*dist,far,zoom),lerp(dist*cos(angle),.01,zoom));
     camera.lookAt(shift*(1-zoom),lerp(R+1.47,0,zoom),0);
-    camera.fov=lerp(mobile?59:51,67,zoom);camera.updateProjectionMatrix();
+    camera.fov=lerp(mobile?68:51,67,zoom);camera.updateProjectionMatrix();
     for(const b of blocks){
       local.copy(b.p).applyQuaternion(q).multiplyScalar(R);
       const cover=local.z>.3&&local.z<camera.position.z+b.r&&Math.abs(local.x-shift*local.z/dist)<b.r+.24;
