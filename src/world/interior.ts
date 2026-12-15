@@ -1,3 +1,4 @@
+import {hostPortrait} from './portrait';
 import * as T from 'three';
 import {Model,randomStream} from './mesh';
 import {ink} from './ink';
@@ -50,26 +51,18 @@ export function interior(){
   const head=new T.Group(),face=new Model(36,true);
   const skin='#ffcca8';
   face.oval(0,.03,-.016,.312,.337,.294,black);
-  face.oval(0,-.023,.067,.268,.291,.252,skin);
+  const expression=hostPortrait();
   face.oval(-.11,.142,.236,.204,.086,.093,black,.36);
   face.oval(.148,.137,.233,.146,.081,.096,black,-.63);
-  const eyes=new Model(31,true);
   for(const s of [-1,1]){
     face.oval(s*.26,-.05,.107,.055,.081,.044,skin);
     face.oval(s*.249,.028,.128,.041,.159,.073,black);
-    face.oval(s*.268,-.145,.144,.023,.041,.024,gold);
-    face.oval(s*.154,-.113,.269,.064,.027,.017,'#f3937f');
-    face.oval(s*.112,.056,.306,.058,.012,.017,black,-s*.06);
-    eyes.oval(s*.109,0,.307,.033,.056,.016,black);
-    eyes.oval(s*.103,.019,.322,.01,.012,.009,rice);
   }
-  const lids=ink(eyes);lids.position.y=-.023;
-  const lips=new Model(10,true);lips.oval(0,0,0,.049,.024,.009,'#963c35');
-  const mouth=ink(lips);mouth.position.set(0,-.174,.285);
-  head.add(ink(face),lids,mouth);head.position.set(0,1.735,.16);scene.add(head);
+  head.add(ink(face),expression.mesh);head.position.set(0,1.735,.16);scene.add(head);
   const variants=venues.map((venue,i)=>{
     const coat=new Model(i,true),c=venue.color;
     const style=new Model(87+i,true);
+    if(i===0||i===3)for(const s of [-1,1])style.oval(s*.268,-.145,.144,.023,.041,.024,gold);
     if(i===0){
       style.oval(.148,.303,-.105,.167,.145,.155,black);
       style.pole([-.014,.252,-.03],[.37,.391,-.071],.016,gold);
@@ -78,11 +71,10 @@ export function interior(){
       style.oval(0,.254,0,.365,.146,.319,'#806043');
       style.oval(0,.205,.205,.339,.025,.27,'#97633c');
       for(const s of [-1,1]){
-        style.oval(.061*s,-.136,.305,.072,.029,.021,'#544034',-.23*s);
         style.oval(.261*s,.022,.161,.052,.126,.061,'#938477');
       }
     }else if(i===2){
-      style.post(0,.17,0,.322,.176,c,.374,24);
+      style.post(0,.17,0,.322,.21,c,.374,24);
       style.oval(0,.181,.242,.327,.024,.233,black);
       style.post(0,.193,0,.333,.025,gold,.339,24);
       style.oval(0,.271,.36,.049,.053,.025,gold);
@@ -136,11 +128,10 @@ export function interior(){
     camera.lookAt(0,1.26,.59);camera.updateProjectionMatrix();
     camera.projectionMatrix.elements[9]=mobile?-.354:-.33;
     head.rotation.set(.032*Math.cos(t*2)+(v.happy?.118:0),.08*Math.sin(t),v.happy?.09:.013*Math.sin(t));
-    lids.scale.y=Math.max(.063,Math.min(1,Math.abs(t%3.4-1.41)*11));
-    mouth.scale.set(v.happy?1.46:1,v.talking?.9+.7*Math.sin(t*17):.46,1);
     plant.visible=v.plant;
     variants.forEach(({body,items,hair},i)=>{
       hair.visible=body.visible=venues[i].id===v.id;
+      if(body.visible)expression.animate(venues[i].key,t,v.talking,v.happy);
       items.forEach((o,j)=>{o.visible=body.visible&&v.count>j;o.position.set((j-(v.count-1)*.5)*.48,.823,1.33);});
     });
     dust.forEach(([x,y,z],j)=>motes.setMatrixAt(j,mat.makeTranslation(x+Math.sin(t*.7+j)*.1,(y+t*.09)%3,z)));
