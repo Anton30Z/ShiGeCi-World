@@ -15,9 +15,9 @@ import React, { useMemo, useState } from 'react';
 import { RADICAL_BRICK_WORDS } from '../data/radicalsCurriculum';
 import { formatHskLevelsLabel, type TranslationDict } from '../i18n/translations';
 import { getWordLearningStatus, isCardDue } from '../services/fsrsEngine';
-import type { AppSettings, TopicId, VocabWord, WordProgress } from '../types/vocab';
+import type { AppSettings, VocabWord, WordProgress } from '../types/vocab';
 import { pinyinToPalladius } from '../utils/palladius';
-import { buildTopicSummaries, DAILY_LIMIT_OPTIONS } from '../utils/topics';
+import { buildTopicSummaries, summarizeTopic, DAILY_LIMIT_OPTIONS } from '../utils/topics';
 import { ToneHanzi } from './ToneHanzi';
 
 interface TopicsViewProps {
@@ -49,7 +49,10 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   onSpeakChinese,
   onSpeakEnglish,
 }) => {
-  const [selectedTopicId, setSelectedTopicId] = useState<TopicId | null>(null);
+  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
+  const [section, setSection] = useState('all');
+  const lang = settings.language;
+  const relatedLabel = lang === 'ru' ? 'Связанные слова' : 'Related words';
   const [expandedPackNum, setExpandedPackNum] = useState<number | null>(null);
   const [radicalCount, setRadicalCount] = useState<number>(10);
   const [showRadicalsList, setShowRadicalsList] = useState(false);
@@ -87,10 +90,16 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
     [words, customWords, progressMap, settings.dailyNewLimit]
   );
 
-  const selectedTopic = useMemo(
+  const selection = useMemo(
     () => topicSummaries.find((item) => item.topic === selectedTopicId) ?? null,
     [topicSummaries, selectedTopicId]
   );
+
+  const selectedTopic = useMemo(() => {
+    if (!selection) return null;
+    const cards = section === 'related' ? selection.related : selection.groups.find(g => g.key === section)?.words;
+    return cards ? summarizeTopic(selection.topic, cards, progressMap, settings.dailyNewLimit) : selection;
+  }, [selection, section, progressMap, settings.dailyNewLimit]);
 
   const totalCombined = words.length + customWords.length;
   const levelsText = formatHskLevelsLabel(settings.activeHskLevels, settings.language);
@@ -100,8 +109,8 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
       {/* Header & Pack Size Selector (3 / 5 / 7 / 10 / 15 / 20) */}
       <div className="glass-surface rounded-3xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div>
-            {selectedTopic ? (
+          <div className="min-w-0">
+            {selectedTopic && selection ? (
               <div className="space-y-1">
                 <button
                   type="button"
@@ -115,7 +124,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                   {t.topics.backToTopics}
                 </button>
                 <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
-                  {t.topics.names[selectedTopic.topic].title}
+                  {selection[lang] || t.topics.names.custom.title}
                 </h1>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {t.topics.wordsAndPacks(
@@ -125,6 +134,17 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                   )}{' '}
                   · {t.topics.learnedProgress(selectedTopic.learnedCount, selectedTopic.words.length)}
                 </p>
+                {!!selection.number && (
+                  <select className="mt-3 w-full max-w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900"
+                    aria-label={lang === 'ru' ? 'Подтема' : 'Subtopic'}
+                    value={section} onChange={e => { setSection(e.target.value); setExpandedPackNum(null); }}>
+                    {!!selection.words.length && <option value="all">
+                      {lang === 'ru' ? 'Все основные слова' : 'All core words'} · {selection.words.length}
+                    </option>}
+                    {selection.groups.map(g => <option key={g.key} value={g.key}>{g[lang]} · {g.words.length}</option>)}
+                    {!!selection.related.length && <option value="related">{relatedLabel} · {selection.related.length}</option>}
+                  </select>
+                )}
               </div>
             ) : (
               <div>
@@ -348,9 +368,15 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
           {/* Topic Overview Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {topicSummaries.map((summary) => {
-            const meta = t.topics.names[summary.topic];
-            const pct = Math.round((summary.learnedCount / Math.max(1, summary.words.length)) * 100);
-            const previewChars = summary.words
+            const meta = summary.topic === 'custom' ? t.topics.names.custom : {
+              title: (summary.number ? summary.number + '. ' : '') + summary[lang],
+              desc: [...summary.groups.map(g => g[lang]),
+                ...(summary.related.length ? [relatedLabel + ' +' + summary.related.length] : [])].join(' · '),
+            };
+            const shown = summary.words.length ? summary :
+              summarizeTopic(summary.topic, summary.related, progressMap, settings.dailyNewLimit);
+            const pct = Math.round((shown.learnedCount / Math.max(1, shown.words.length)) * 100);
+            const previewChars = shown.words
               .slice(0, 4)
               .map((w) => w.simplified)
               .join(' · ');
@@ -360,6 +386,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                 key={summary.topic}
                 type="button"
                 onClick={() => {
+                  setSection(summary.words.length ? 'all' : 'related');
                   setSelectedTopicId(summary.topic);
                   setExpandedPackNum(null);
                 }}
@@ -384,8 +411,8 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
                   <div className="flex items-center justify-between text-xs font-mono-num text-slate-600 dark:text-slate-300">
                     <span>
                       {t.topics.wordsAndPacks(
-                        summary.words.length,
-                        summary.packs.length,
+                        shown.words.length,
+                        shown.packs.length,
                         settings.dailyNewLimit
                       )}
                     </span>

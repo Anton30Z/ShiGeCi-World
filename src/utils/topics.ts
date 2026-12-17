@@ -1,3 +1,4 @@
+import curriculum from '../data/curriculum.json' with { type: 'json' };
 import { getWordLearningStatus } from '../services/fsrsEngine';
 import type { TopicId, VocabWord, WordProgress } from '../types/vocab';
 
@@ -133,75 +134,77 @@ export interface TopicPack {
   masteredCount: number;
 }
 
-export interface TopicSummary {
-  topic: TopicId;
-  words: VocabWord[];
-  packs: TopicPack[];
-  learnedCount: number;
-  masteredCount: number;
-}
 
 export function buildTopicSummaries(
   words: VocabWord[],
   customWords: VocabWord[],
   progressMap: Record<string, WordProgress>,
   packSize: number
-): TopicSummary[] {
-  const safeSize = Math.max(1, packSize);
-  const grouped = new Map<TopicId, VocabWord[]>();
-  for (const topic of TOPIC_ORDER) {
-    grouped.set(topic, []);
-  }
-
-  for (const word of customWords) {
-    grouped.get('custom')?.push(word);
-  }
+) {
+  // Resolve only cards already available at the selected levels and access tier.
+  const byName = new Map<string, VocabWord[]>();
   for (const word of words) {
-    const topic = classifyWordTopic(word);
-    grouped.get(topic)?.push(word);
+    const matches = byName.get(word.simplified) ?? [];
+    matches.push(word);
+    byName.set(word.simplified, matches);
+  }
+  const resolve = (list: string) => list.split(' ').flatMap(name => byName.get(name) ?? []);
+  const byLevel = (a: VocabWord, b: VocabWord) => a.level - b.level;
+  const assigned = new Set<string>();
+  const summaries = curriculum.map(({ id, ru, en, sections, related }, index) => {
+    const groups = sections.map((section, i) => ({
+      ...section, key: String(i), words: resolve(section.words).sort(byLevel),
+    })).filter(group => group.words.length);
+    const primary = groups.flatMap(group => group.words).sort(byLevel);
+    primary.forEach(word => assigned.add(word.id));
+    return {
+      ...summarizeTopic(id, primary, progressMap, packSize),
+      ru, en, number: index + 1, groups, related: resolve(related).sort(byLevel),
+    };
+  }).filter(item => item.words.length || item.related.length);
+
+  function append(id: string, ru: string, en: string, cards: VocabWord[]) {
+    if (cards.length) summaries.push({
+      ...summarizeTopic(id, cards, progressMap, packSize),
+      ru, en, number: 0, groups: [], related: [],
+    });
+  }
+  append('other', 'Без темы', 'Unassigned', words.filter(word => !assigned.has(word.id)));
+  append('custom', '', '', customWords);
+  return summaries;
+}
+
+export function summarizeTopic(
+  topic: string, topicWords: VocabWord[], progressMap: Record<string, WordProgress>, packSize: number
+) {
+  const safeSize = Math.max(1, packSize);
+  let learnedCount = 0;
+  let masteredCount = 0;
+  for (const w of topicWords) {
+    const st = getWordLearningStatus(progressMap[w.id]);
+    if (st !== 'new') learnedCount++;
+    if (st === 'mastered') masteredCount++;
   }
 
-  const summaries: TopicSummary[] = [];
-  for (const topic of TOPIC_ORDER) {
-    const topicWords = grouped.get(topic) ?? [];
-    if (topicWords.length === 0) continue;
-
-    let learnedCount = 0;
-    let masteredCount = 0;
-    for (const w of topicWords) {
+  const packs: TopicPack[] = [];
+  for (let i = 0; i < topicWords.length; i += safeSize) {
+    const slice = topicWords.slice(i, i + safeSize);
+    let packLearned = 0;
+    let packMastered = 0;
+    for (const w of slice) {
       const st = getWordLearningStatus(progressMap[w.id]);
-      if (st !== 'new') learnedCount++;
-      if (st === 'mastered') masteredCount++;
+      if (st !== 'new') packLearned++;
+      if (st === 'mastered') packMastered++;
     }
-
-    const packs: TopicPack[] = [];
-    for (let i = 0; i < topicWords.length; i += safeSize) {
-      const slice = topicWords.slice(i, i + safeSize);
-      let packLearned = 0;
-      let packMastered = 0;
-      for (const w of slice) {
-        const st = getWordLearningStatus(progressMap[w.id]);
-        if (st !== 'new') packLearned++;
-        if (st === 'mastered') packMastered++;
-      }
-      packs.push({
-        packNumber: packs.length + 1,
-        startIndex: i + 1,
-        endIndex: i + slice.length,
-        words: slice,
-        learnedCount: packLearned,
-        masteredCount: packMastered,
-      });
-    }
-
-    summaries.push({
-      topic,
-      words: topicWords,
-      packs,
-      learnedCount,
-      masteredCount,
+    packs.push({
+      packNumber: packs.length + 1,
+      startIndex: i + 1,
+      endIndex: i + slice.length,
+      words: slice,
+      learnedCount: packLearned,
+      masteredCount: packMastered,
     });
   }
 
-  return summaries;
+  return { topic, words: topicWords, packs, learnedCount, masteredCount };
 }
